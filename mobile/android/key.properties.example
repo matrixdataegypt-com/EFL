@@ -1,0 +1,6 @@
+# Copy this file to `android/key.properties` (never commit `key.properties` or `.jks` files).
+# Alternatively, supply EFL_KEYSTORE_PATH, EFL_KEYSTORE_PASSWORD, EFL_KEY_ALIAS, EFL_KEY_PASSWORD env vars.
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=efl-release
+storeFile=path/to/efl-release-keystore.jks

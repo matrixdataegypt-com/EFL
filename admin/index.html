@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EFL Admin Panel — Clubs, Players & Sponsorships</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;800;900&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="login-wrapper hidden">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="efl-logo">EFL</div>
+        <div>
+          <h1 data-i18n="appTitle">Egyptian Fantasy League</h1>
+          <p class="subtitle-gold" data-i18n="adminPortal">Admin Control Panel</p>
+        </div>
+      </div>
+
+      <p class="login-desc" data-i18n="loginDesc">
+        Sign in with your EFL Admin account to manage Clubs, Players, Ratings, Photos, and Sponsorships synced live with the mobile app.
+      </p>
+
+      <form id="login-form">
+        <div class="field">
+          <label data-i18n="email">Email Address</label>
+          <input type="email" id="login-email" required placeholder="admin@efl.eg" value="admin@efl.eg" />
+        </div>
+        <div class="field">
+          <label data-i18n="password">Password</label>
+          <input type="password" id="login-password" required placeholder="••••••••" />
+        </div>
+        <div id="login-error" class="alert-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full" id="login-btn" data-i18n="signIn">
+          Sign In to Admin Panel
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <button type="button" class="chip-btn" id="login-lang-toggle">عربي</button>
+        <button type="button" class="chip-btn" id="login-theme-toggle">🌙</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="efl-logo sm">EFL</div>
+        <div>
+          <strong>EFL Admin</strong>
+          <small data-i18n="seasonTag">Season 2026/27</small>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-section="overview">
+          <span>📊</span> <span data-i18n="navOverview">Overview</span>
+        </button>
+        <button class="nav-item" data-section="clubs">
+          <span>🛡️</span> <span data-i18n="navClubs">Clubs</span>
+        </button>
+        <button class="nav-item" data-section="players">
+          <span>⚽</span> <span data-i18n="navPlayers">Players</span>
+        </button>
+        <button class="nav-item" data-section="sponsorships">
+          <span>🏆</span> <span data-i18n="navSponsorships">Sponsorships</span>
+        </button>
+        <button class="nav-item" data-section="settings">
+          <span>⚙️</span> <span data-i18n="navSettings">Settings & Sync</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div class="admin-user-pill">
+          <div class="avatar-sm" id="admin-initials">EA</div>
+          <div class="meta">
+            <strong id="admin-name">EFL Admin</strong>
+            <small id="admin-email">admin@efl.eg</small>
+          </div>
+        </div>
+        <button class="btn btn-outline-light btn-full btn-sm" id="logout-btn" data-i18n="logout">
+          Log Out
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Overview</h2>
+          <p id="page-subtitle" class="muted">Manage clubs, players, ratings, photos, and sponsors connected directly to the EFL Mobile App.</p>
+        </div>
+        <div class="topbar-actions">
+          <span class="status-pill"><span class="dot"></span> <span data-i18n="connectedMobile">Synced with Mobile App</span></span>
+          <button class="chip-btn" id="lang-toggle">عربي</button>
+          <button class="chip-btn" id="theme-toggle">🌙</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- SECTION: OVERVIEW -->
+        <section id="sec-overview" class="section active">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="totalClubs">Total Clubs</span>
+              <strong class="kpi-value" id="kpi-clubs">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="totalPlayers">Total Players</span>
+              <strong class="kpi-value accent-red" id="kpi-players">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="totalSponsors">Active Sponsorships</span>
+              <strong class="kpi-value accent-gold" id="kpi-sponsors">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label" data-i18n="totalManagers">Fantasy Managers</span>
+              <strong class="kpi-value accent-green" id="kpi-users">0</strong>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h3 data-i18n="playersByPosition">Players by Position</h3>
+              <div class="pos-bars" id="pos-distribution">
+                <!-- populated by JS -->
+              </div>
+            </div>
+            <div class="card">
+              <h3 data-i18n="quickActions">Quick Actions</h3>
+              <div class="quick-actions">
+                <button class="btn btn-primary" onclick="window.eflAdmin.openClubModal()">+ <span data-i18n="addClub">Add Club</span></button>
+                <button class="btn btn-navy" onclick="window.eflAdmin.openPlayerModal()">+ <span data-i18n="addPlayer">Add Player</span></button>
+                <button class="btn btn-gold" onclick="window.eflAdmin.openSponsorModal()">+ <span data-i18n="addSponsor">Add Sponsorship</span></button>
+              </div>
+              <p class="hint" style="margin-top: 14px;" data-i18n="syncHint">
+                Every club logo, player photo, position, rating, and sponsor you save here is stored in PostgreSQL and served directly to the Flutter mobile app.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION: CLUBS -->
+        <section id="sec-clubs" class="section">
+          <div class="section-toolbar">
+            <input type="text" id="club-search" class="search-input" data-i18n-placeholder="searchClub" placeholder="Search club..." />
+            <button class="btn btn-primary" id="btn-add-club">+ <span data-i18n="addClub">Add Club</span></button>
+          </div>
+          <div id="clubs-grid" class="clubs-grid"></div>
+        </section>
+
+        <!-- SECTION: PLAYERS -->
+        <section id="sec-players" class="section">
+          <div class="section-toolbar wrap">
+            <input type="text" id="player-search" class="search-input" data-i18n-placeholder="searchPlayer" placeholder="Search player name..." />
+            <select id="player-filter-club" class="filter-select">
+              <option value="">All Clubs</option>
+            </select>
+            <select id="player-filter-pos" class="filter-select">
+              <option value="">All Positions</option>
+              <option value="GK">GK</option>
+              <option value="DEF">DEF</option>
+              <option value="MID">MID</option>
+              <option value="FWD">FWD</option>
+            </select>
+            <button class="btn btn-primary" id="btn-add-player">+ <span data-i18n="addPlayer">Add Player</span></button>
+          </div>
+          <div class="card table-card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="playerCol">Player</th>
+                  <th data-i18n="clubCol">Club</th>
+                  <th data-i18n="posCol">Position</th>
+                  <th data-i18n="ratingCol">Rating</th>
+                  <th data-i18n="priceCol">Price (EGP M)</th>
+                  <th data-i18n="statusCol">Status</th>
+                  <th data-i18n="ptsCol">Pts</th>
+                  <th data-i18n="actionsCol">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="players-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- SECTION: SPONSORSHIPS -->
+        <section id="sec-sponsorships" class="section">
+          <div class="section-toolbar">
+            <h3 style="margin:0;" data-i18n="sponsorsTitle">Sponsorships & Rewards</h3>
+            <button class="btn btn-primary" id="btn-add-sponsor">+ <span data-i18n="addSponsor">Add Sponsorship</span></button>
+          </div>
+          <div id="sponsors-grid" class="sponsors-grid"></div>
+        </section>
+
+        <!-- SECTION: SETTINGS & SYNC -->
+        <section id="sec-settings" class="section">
+          <div class="grid-2">
+            <div class="card">
+              <h3>Football Data Provider Sync (SoccerDataAPI)</h3>
+              <p class="muted" id="sync-status-text">Checking status...</p>
+              <button class="btn btn-navy" id="btn-trigger-sync" style="margin-top: 12px;">
+                Sync Egyptian Premier League (ID 233)
+              </button>
+              <pre id="sync-output" class="code-box hidden"></pre>
+            </div>
+            <div class="card">
+              <h3>Mobile App Connection</h3>
+              <p class="muted">The Flutter mobile app reads all Clubs, Players, Ratings, Photos, and Sponsorships from this exact API:</p>
+              <div class="code-box" id="mobile-api-info"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- MODAL -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Modal</h3>
+        <button class="icon-close" id="modal-close">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

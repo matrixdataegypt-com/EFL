@@ -1,0 +1,79 @@
+const express = require('express');
+const path = require('path');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const rateLimit = require('express-rate-limit');
+const env = require('./config/env');
+const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+
+const authRoutes = require('./routes/auth');
+const userRoutes = require('./routes/users');
+const footballRoutes = require('./routes/football');
+const fantasyRoutes = require('./routes/fantasy');
+const leagueRoutes = require('./routes/leagues');
+const rewardRoutes = require('./routes/rewards');
+const notificationRoutes = require('./routes/notifications');
+const rulesRoutes = require('./routes/rules');
+const adminRoutes = require('./routes/admin');
+const regionalRoutes = require('./routes/regional');
+
+const app = express();
+
+// Security & Middleware (allow cross-origin images & inline scripts for Admin SPA)
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    contentSecurityPolicy: false,
+  })
+);
+app.use(cors({ origin: env.corsOrigin === '*' ? true : env.corsOrigin, credentials: true }));
+app.use(express.json({ limit: '8mb' }));
+app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
+
+// Static uploaded media (Club logos, Player photos, Sponsor banners)
+app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
+// EFL Admin Web Panel
+app.use('/admin', express.static(path.join(__dirname, '../../admin')));
+
+// Global rate limiter
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: { code: 'RATE_LIMITED', message: 'Too many requests.' } },
+});
+app.use('/api', limiter);
+
+// Health Check
+app.get('/api/v1/health', (req, res) => {
+  res.json({
+    success: true,
+    data: {
+      service: 'EFL – Egyptian Fantasy League API',
+      version: '1.0.0',
+      timestamp: new Date().toISOString(),
+      environment: env.nodeEnv,
+    },
+  });
+});
+
+// API Routes
+app.use('/api/v1/auth', authRoutes);
+app.use('/api/v1/users', userRoutes);
+app.use('/api/v1/football', footballRoutes);
+app.use('/api/v1/fantasy', fantasyRoutes);
+app.use('/api/v1/leagues', leagueRoutes);
+app.use('/api/v1/rewards', rewardRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/rules', rulesRoutes);
+app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/regional', regionalRoutes);
+
+// Error Handling
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+module.exports = app;
