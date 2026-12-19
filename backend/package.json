@@ -1,14 +1,15 @@
+
 {
   "name": "efl-backend",
   "version": "1.0.0",
-  "description": "EFL – Egyptian Fantasy League REST API (Node.js, Express, Prisma, PostgreSQL, API-Football V3)",
+  "description": "EFL - Egyptian Fantasy League REST API",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev --name init",
-    "prisma:deploy": "prisma migrate deploy",
+    "prisma:generate": "prisma generate --schema prisma/schema.postgres.prisma",
+    "prisma:migrate": "prisma migrate dev --schema prisma/schema.postgres.prisma",
+    "prisma:deploy": "prisma migrate deploy --schema prisma/schema.postgres.prisma",
     "prisma:seed": "node prisma/seed.js",
     "sync:football": "node src/scripts/syncFootball.js",
     "test": "node --test tests/*.test.js"
