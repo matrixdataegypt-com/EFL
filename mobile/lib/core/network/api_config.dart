@@ -3,11 +3,15 @@ import 'package:flutter/foundation.dart';
 class ApiConfig {
   ApiConfig._();
 
+  static const String productionBaseUrl =
+      'https://efl-production-1a0caa59.up.railway.app/api/v1';
+
   /// Override via `--dart-define=API_BASE_URL=https://api.your-domain.com/api/v1`
   static const String envBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   static String get baseUrl {
     if (envBaseUrl.isNotEmpty) return envBaseUrl;
+    if (kReleaseMode) return productionBaseUrl;
     if (kIsWeb) return 'http://localhost:4000/api/v1';
     // Android emulator routes localhost to host via 10.0.2.2
     if (defaultTargetPlatform == TargetPlatform.android) {
