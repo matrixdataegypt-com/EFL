@@ -57,3 +57,12 @@ test('non-final fixtures do not receive finalized minutes', () => {
   }, [], 'LIVE');
   assert.equal(result.get(10).minutes, null);
 });
+
+test('sent-off starters stop accumulating minutes at the dismissal', () => {
+  const result = deriveParticipation({
+    lineup_type: 'live',
+    home: [{ id: 10, name: 'Dismissed player' }],
+    away: [],
+  }, [{ team: 'home', minute: 24, event_type: 'red_card', player: { id: 10 } }], 'FT');
+  assert.equal(result.get(10).minutes, 24);
+});
