@@ -268,31 +268,46 @@ router.post('/matches/private', authenticate, (req, res, next) => createMatch(re
 router.post('/matches/join', authenticate, async (req, res, next) => {
   try {
     const { code } = z.object({ code: z.string().trim().min(4).max(16) }).parse(req.body);
-    const match = await prisma.arenaMatch.findUnique({ where: { code } });
-    if (!match || match.status !== 'WAITING' || (match.expiresAt && match.expiresAt < new Date())) {
-      throw new AppError('Room not found or no longer accepting players.', 404, 'ROOM_NOT_AVAILABLE');
-    }
-    const existing = await prisma.arenaParticipant.findUnique({
-      where: { matchId_userId: { matchId: match.id, userId: req.user.id } },
-    });
-    if (!existing) {
-      const count = await prisma.arenaParticipant.count({ where: { matchId: match.id, status: { not: 'LEFT' } } });
-      if (count >= match.maxPlayers) throw new AppError('This room is full.', 409, 'ROOM_FULL');
-      await prisma.arenaParticipant.create({
-        data: { id: crypto.randomUUID(), matchId: match.id, userId: req.user.id, status: 'JOINED' },
-      });
-    }
+    const found = await prisma.arenaMatch.findUnique({ where: { code } });
+    if (!found) throw new AppError('Room not found or no longer accepting players.', 404, 'ROOM_NOT_AVAILABLE');
+
     const updated = await prisma.$transaction(async (tx) => {
-      const count = await tx.arenaParticipant.count({ where: { matchId: match.id, status: { not: 'LEFT' } } });
-      if (count >= 2) await tx.arenaMatch.update({ where: { id: match.id }, data: { status: 'ACTIVE', startedAt: new Date() } });
+      await tx.$queryRaw`SELECT id FROM arena_matches WHERE id = ${found.id} FOR UPDATE`;
+      const match = await tx.arenaMatch.findUnique({ where: { id: found.id } });
+      if (!match || match.status !== 'WAITING' || (match.expiresAt && match.expiresAt <= new Date())) {
+        throw new AppError('Room not found or no longer accepting players.', 404, 'ROOM_NOT_AVAILABLE');
+      }
+
+      let participant = await tx.arenaParticipant.findUnique({
+        where: { matchId_userId: { matchId: match.id, userId: req.user.id } },
+      });
+      if (!participant) {
+        const count = await tx.arenaParticipant.count({
+          where: { matchId: match.id, status: { not: 'LEFT' } },
+        });
+        if (count >= match.maxPlayers) throw new AppError('This room is full.', 409, 'ROOM_FULL');
+        participant = await tx.arenaParticipant.create({
+          data: { id: crypto.randomUUID(), matchId: match.id, userId: req.user.id, status: 'JOINED' },
+        });
+        if (count + 1 >= 2) {
+          await tx.arenaMatch.update({
+            where: { id: match.id },
+            data: { status: 'ACTIVE', startedAt: new Date() },
+          });
+        }
+      }
       return tx.arenaMatch.findUnique({
         where: { id: match.id },
         include: { questions: { orderBy: { position: 'asc' } }, participants: { include: { answers: true } } },
       });
-    });
+    }, { isolationLevel: 'Serializable' });
+
     const participant = updated.participants.find((p) => p.userId === req.user.id);
     res.json({ success: true, data: serializeMatch(updated, participant) });
-  } catch (err) { next(err); }
+  } catch (err) {
+    if (err && err.code === 'P2002') return next(new AppError('You have already joined this room.', 409, 'DUPLICATE_PARTICIPANT'));
+    next(err);
+  }
 });
 
 router.get('/matches/:matchId', authenticate, async (req, res, next) => {
