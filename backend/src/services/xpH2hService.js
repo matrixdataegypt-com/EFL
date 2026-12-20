@@ -469,6 +469,59 @@ async function adminAdjustXp({ userId, amount, category = 'LIFETIME_AND_SEASON',
   });
 }
 
+// Award Arena completion XP through the shared XP ledger.
+// The idempotency key makes retries safe if a request or worker is repeated.
+async function awardArenaMatchXp({ userId, matchId, xpAmount, description }) {
+  if (!userId || !matchId || !Number.isInteger(xpAmount) || xpAmount < 0) {
+    throw new AppError('Invalid Arena XP award payload.', 400, 'INVALID_XP_AWARD');
+  }
+  const { season, levels } = await getConfigAndLevels();
+  const idempotencyKey = `arena:${matchId}:${userId}:completion`;
+
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.xpTransaction.findUnique({ where: { idempotencyKey } });
+    if (existing) {
+      return { awarded: false, amount: existing.amount, transactionId: existing.id };
+    }
+
+    await tx.xpTransaction.create({
+      data: {
+        userId,
+        amount: xpAmount,
+        type: 'MATCH_RESULT',
+        category: 'LIFETIME_AND_SEASON',
+        seasonNumber: season.seasonNumber,
+        referenceType: 'ARENA_MATCH',
+        referenceId: matchId,
+        idempotencyKey,
+        description: description || 'Arena match completion XP',
+      },
+    });
+
+    const profile = await tx.userXpProfile.upsert({
+      where: { userId },
+      create: {
+        userId,
+        lifetimeXp: xpAmount,
+        seasonXp: xpAmount,
+        seasonNumber: season.seasonNumber,
+      },
+      update: {
+        lifetimeXp: { increment: xpAmount },
+        seasonXp: { increment: xpAmount },
+        seasonNumber: season.seasonNumber,
+      },
+    });
+    const levelInfo = calculateLevelProgress(profile.lifetimeXp, levels);
+    const updatedProfile = await tx.userXpProfile.update({
+      where: { userId },
+      data: { currentLevel: levelInfo.currentLevel },
+    });
+
+    return { awarded: true, amount: xpAmount, transactionId: null, profile: updatedProfile };
+  });
+}
+
 async function startNewSeason(newSeasonNumber, name) {
   const { season } = await getConfigAndLevels();
   if (newSeasonNumber <= season.seasonNumber) {
