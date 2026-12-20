@@ -202,18 +202,84 @@ async function tryJoinQueue(userId, mode) {
   return null;
 }
 
+async function createOrJoinQueuedMatch({ userId, mode, maxPlayers, selected }) {
+  return prisma.$transaction(async (tx) => {
+    // Serialize queue decisions per mode so simultaneous requests cannot create parallel empty rooms.
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`arena-queue:${mode}`}))`;
+
+    const candidates = await tx.arenaMatch.findMany({
+      where: {
+        mode,
+        status: 'WAITING',
+        hostUserId: { not: userId },
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 10,
+      select: { id: true },
+    });
+
+    for (const candidate of candidates) {
+      await tx.$queryRaw`SELECT id FROM arena_matches WHERE id = ${candidate.id} FOR UPDATE`;
+      const current = await tx.arenaMatch.findUnique({ where: { id: candidate.id } });
+      if (!current || current.status !== 'WAITING' || (current.expiresAt && current.expiresAt <= new Date())) continue;
+      const existing = await tx.arenaParticipant.findUnique({
+        where: { matchId_userId: { matchId: current.id, userId } },
+      });
+      if (existing) continue;
+      const count = await tx.arenaParticipant.count({
+        where: { matchId: current.id, status: { not: 'LEFT' } },
+      });
+      if (count >= current.maxPlayers) continue;
+
+      await tx.arenaParticipant.create({
+        data: { id: crypto.randomUUID(), matchId: current.id, userId, status: 'JOINED' },
+      });
+      if (count + 1 >= 2) {
+        await tx.arenaMatch.update({
+          where: { id: current.id },
+          data: { status: 'ACTIVE', startedAt: new Date() },
+        });
+      }
+      const match = await tx.arenaMatch.findUnique({
+        where: { id: current.id },
+        include: { questions: { orderBy: { position: 'asc' } }, participants: { include: { answers: true } } },
+      });
+      return { match, created: false };
+    }
+
+    const matchId = crypto.randomUUID();
+    await tx.arenaMatch.create({
+      data: {
+        id: matchId, mode, status: 'WAITING', hostUserId: userId,
+        maxPlayers, questionCount: QUESTION_COUNT,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000),
+      },
+    });
+    await tx.arenaParticipant.create({
+      data: { id: crypto.randomUUID(), matchId, userId, status: 'JOINED' },
+    });
+    await tx.arenaMatchQuestion.createMany({
+      data: selected.map((q, position) => ({
+        id: crypto.randomUUID(), matchId, questionId: q.id, position,
+        questionVersion: q.version, category: q.category, categoryAr: q.categoryAr,
+        question: q.question, questionAr: q.questionAr, options: q.options,
+        correctIndex: q.correctIndex, difficulty: q.difficulty, maxPoints: 100,
+      })),
+    });
+    const match = await tx.arenaMatch.findUnique({
+      where: { id: matchId },
+      include: { questions: { orderBy: { position: 'asc' } }, participants: { include: { answers: true } } },
+    });
+    return { match, created: true };
+  });
+}
+
 async function createMatch(req, res, next, mode) {
   try {
     const input = z.object({
       maxPlayers: z.number().int().min(2).max(MAX_PLAYERS).optional().default(MAX_PLAYERS),
     }).parse(req.body || {});
-
-    if (mode === 'QUICK' || mode === 'RANKED') {
-      const queued = await tryJoinQueue(req.user.id, mode);
-      if (queued) {
-        return res.json({ success: true, data: serializeMatch(queued.match, queued.participant), matchmaking: 'JOINED' });
-      }
-    }
 
     const bank = await prisma.arenaQuestion.findMany({
       where: { status: 'PUBLISHED' },
@@ -230,6 +296,17 @@ async function createMatch(req, res, next, mode) {
     }
     const selected = shuffle(bank).slice(0, QUESTION_COUNT);
     const code = mode === 'PRIVATE' ? crypto.randomBytes(4).toString('hex').toUpperCase() : null;
+    if (mode === 'QUICK' || mode === 'RANKED') {
+      const queued = await createOrJoinQueuedMatch({
+        userId: req.user.id, mode, maxPlayers: input.maxPlayers, selected,
+      });
+      const participant = queued.match.participants.find((p) => p.userId === req.user.id);
+      return res.status(queued.created ? 201 : 200).json({
+        success: true, data: serializeMatch(queued.match, participant),
+        matchmaking: queued.created ? 'WAITING' : 'JOINED',
+      });
+    }
+
     const matchId = crypto.randomUUID();
     const participantId = crypto.randomUUID();
     const match = await prisma.$transaction(async (tx) => {
