@@ -29,7 +29,20 @@ app.use(
     contentSecurityPolicy: false,
   })
 );
-app.use(cors({ origin: env.corsOrigin === '*' ? true : env.corsOrigin, credentials: true }));
+const allowedOrigins = String(env.corsOrigin || '*')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+app.use(cors({
+  origin(origin, callback) {
+    // Non-browser clients may omit Origin. A wildcard is allowed without credentialed CORS.
+    if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error('Origin is not allowed by CORS.'));
+  },
+  credentials: !allowedOrigins.includes('*'),
+}));
 app.use(express.json({ limit: '8mb' }));
 app.use(morgan(env.nodeEnv === 'production' ? 'combined' : 'dev'));
 

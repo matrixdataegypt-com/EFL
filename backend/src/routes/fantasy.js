@@ -359,6 +359,14 @@ router.post('/team/auto-pick', authenticate, async (req, res, next) => {
 router.post('/transfers', authenticate, async (req, res, next) => {
   try {
     const data = confirmTransfersSchema.parse(req.body);
+    const outgoingIds = data.transfers.map((transfer) => transfer.playerOutId);
+    const incomingIds = data.transfers.map((transfer) => transfer.playerInId);
+    if (new Set(outgoingIds).size !== outgoingIds.length || new Set(incomingIds).size !== incomingIds.length) {
+      throw new AppError('A player can only appear once in a transfer request.', 400, 'DUPLICATE_TRANSFER_PLAYER');
+    }
+    if (incomingIds.some((id) => outgoingIds.includes(id))) {
+      throw new AppError('A player cannot be transferred both in and out in the same request.', 400, 'CONFLICTING_TRANSFER');
+    }
     const currentGw = await getCurrentGameweek();
     if (!currentGw) throw new AppError('No active gameweek found.', 400, 'NO_GAMEWEEK');
 
@@ -376,6 +384,10 @@ router.post('/transfers', authenticate, async (req, res, next) => {
     const isFreeHit = activeChip?.chip?.code === 'FREE_HIT';
 
     const squadMap = new Map(team.players.map((s) => [s.playerId, s]));
+    const currentSquadIds = new Set(squadMap.keys());
+    if (incomingIds.some((id) => currentSquadIds.has(id))) {
+      throw new AppError('Incoming player is already in your squad.', 400, 'PLAYER_ALREADY_IN_SQUAD');
+    }
     const inIds = data.transfers.map((t) => t.playerInId);
     const playersIn = await prisma.player.findMany({ where: { id: { in: inIds }, isActive: true } });
     const inMap = new Map(playersIn.map((p) => [p.id, p]));
@@ -403,6 +415,7 @@ router.post('/transfers', authenticate, async (req, res, next) => {
       }
 
       const idx = simulatedSquad.findIndex((p) => p.id === tr.playerOutId);
+      if (idx < 0) throw new AppError('Outgoing player was already used in this transfer request.', 400, 'DUPLICATE_TRANSFER_PLAYER');
       simulatedSquad[idx] = {
         id: playerIn.id,
         position: playerIn.position,
