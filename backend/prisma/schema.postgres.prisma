@@ -910,7 +910,7 @@ model ArenaMatchQuestion {
   createdAt      DateTime @default(now()) @map("created_at")
 
   match    ArenaMatch   @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  question ArenaQuestion @relation(fields: [questionId], references: [id])
+  arenaQuestion ArenaQuestion @relation(fields: [questionId], references: [id])
   answers  ArenaAnswer[]
 
   @@unique([matchId, position])
