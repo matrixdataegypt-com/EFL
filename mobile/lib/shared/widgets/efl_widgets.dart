@@ -128,11 +128,12 @@ class EflSegmentedTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeColor = isDark ? EflColors.gold : EflColors.navy;
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? EflColors.darkSurfaceAlt : EflColors.lightSurfaceAlt,
-        borderRadius: BorderRadius.circular(24),
+        color: isDark ? EflColors.darkSurfaceAlt : const Color(0xFFE8EDF3),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Theme.of(context).colorScheme.outline),
       ),
       child: Row(
@@ -140,28 +141,31 @@ class EflSegmentedTabs extends StatelessWidget {
           final active = i == selectedIndex;
           return Expanded(
             child: InkWell(
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(11),
               onTap: () => onChanged(i),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 9),
+                curve: Curves.easeOut,
+                padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 5),
                 decoration: BoxDecoration(
-                  color: active
-                      ? (isDark ? EflColors.gold : EflColors.navy)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(20),
+                  color: active ? activeColor : Colors.transparent,
+                  borderRadius: BorderRadius.circular(11),
+                  boxShadow: active
+                      ? [BoxShadow(color: activeColor.withValues(alpha: 0.16), blurRadius: 8, offset: const Offset(0, 2))]
+                      : null,
                 ),
                 child: Center(
                   child: Text(
                     tabs[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
                       color: active
                           ? (isDark ? EflColors.navyDark : Colors.white)
                           : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.72),
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ),
@@ -191,41 +195,49 @@ class EflStatusView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 48, color: EflColors.gold),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-              textAlign: TextAlign.center,
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: Theme.of(context).colorScheme.outline),
             ),
-            if (message != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                message!,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.65),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    color: EflColors.gold.withValues(alpha: 0.13),
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Icon(icon, size: 34, color: EflColors.gold),
                 ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 16),
-              SizedBox(
-                width: 180,
-                child: ElevatedButton(
-                  onPressed: onAction,
-                  child: Text(actionLabel!),
-                ),
-              ),
-            ],
-          ],
+                const SizedBox(height: 16),
+                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900), textAlign: TextAlign.center),
+                if (message != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    message!,
+                    style: TextStyle(fontSize: 13, height: 1.45, color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: isDark ? 0.72 : 0.66)),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                if (actionLabel != null && onAction != null) ...[
+                  const SizedBox(height: 18),
+                  SizedBox(width: 190, child: ElevatedButton(onPressed: onAction, child: Text(actionLabel!))),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
