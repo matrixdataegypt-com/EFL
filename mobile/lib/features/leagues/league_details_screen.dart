@@ -94,13 +94,19 @@ class _LeagueDetailsScreenState extends ConsumerState<LeagueDetailsScreen> {
                                   ],
                                 ),
                                 const Spacer(),
-                                ElevatedButton(
+                                ElevatedButton.icon(
                                   style: ElevatedButton.styleFrom(minimumSize: const Size(110, 34), padding: const EdgeInsets.symmetric(horizontal: 12)),
                                   onPressed: () {
-                                    Clipboard.setData(ClipboardData(text: l['code']?.toString() ?? ''));
-                                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invite code copied!')));
+                                    final name = l['name']?.toString() ?? 'EFL League';
+                                    final code = l['code']?.toString() ?? '';
+                                    final shareText = 'Join my Egyptian Fantasy League "$name"! Invitation Code: $code';
+                                    Clipboard.setData(ClipboardData(text: shareText));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text('Invite copied ($code) — ready to share!')),
+                                    );
                                   },
-                                  child: const Text('Copy & Invite', style: TextStyle(fontSize: 11.5)),
+                                  icon: const Icon(Icons.share, size: 14),
+                                  label: const Text('Share Invite', style: TextStyle(fontSize: 11.5)),
                                 ),
                               ],
                             ),

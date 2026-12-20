@@ -151,6 +151,27 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  leading: const Icon(Icons.military_tech_outlined, color: EflColors.gold),
+                  title: Text(s.tr('Player Level & XP', 'المستوى والخبرة XP')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/xp-level'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.sports_kabaddi_outlined, color: EflColors.red),
+                  title: Text(s.tr('Head-to-Head (H2H)', 'المواجهات المباشرة H2H')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/h2h'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.leaderboard_outlined),
+                  title: Text(s.tr('XP & H2H Leaderboards', 'لوحات الصدارة XP')),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push('/xp-leaderboards'),
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: const Icon(Icons.privacy_tip_outlined),
                   title: Text(s.privacyPolicy),
                   trailing: const Icon(Icons.chevron_right),
@@ -168,6 +189,45 @@ class ProfileScreen extends ConsumerWidget {
                   leading: const Icon(Icons.logout, color: EflColors.red),
                   title: Text(s.logout, style: const TextStyle(color: EflColors.red, fontWeight: FontWeight.w700)),
                   onTap: () async {
+                    await ref.read(authProvider.notifier).logout();
+                    if (context.mounted) context.go('/auth');
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.delete_forever, color: EflColors.red),
+                  title: Text(
+                    s.tr('Delete Account', 'إلغاء الحساب'),
+                    style: const TextStyle(color: EflColors.red, fontWeight: FontWeight.w700),
+                  ),
+                  onTap: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text(s.tr('Delete Account', 'إلغاء الحساب')),
+                        content: Text(
+                          s.tr(
+                            'Are you sure you want to permanently delete your account and all your fantasy data?',
+                            'هل أنت متأكد من إلغاء حسابك نهائياً وحذف جميع بيانات فريقك؟',
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dialogContext, false),
+                            child: Text(s.tr('Cancel', 'إلغاء')),
+                          ),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(backgroundColor: EflColors.red),
+                            onPressed: () => Navigator.pop(dialogContext, true),
+                            child: Text(s.tr('Delete', 'حذف الحساب')),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirm != true) return;
+                    try {
+                      await ref.read(apiClientProvider).delete('/users/account');
+                    } catch (_) {}
                     await ref.read(authProvider.notifier).logout();
                     if (context.mounted) context.go('/auth');
                   },

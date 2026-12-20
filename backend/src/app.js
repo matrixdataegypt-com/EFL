@@ -17,6 +17,7 @@ const notificationRoutes = require('./routes/notifications');
 const rulesRoutes = require('./routes/rules');
 const adminRoutes = require('./routes/admin');
 const regionalRoutes = require('./routes/regional');
+const xpH2hRoutes = require('./routes/xpH2h');
 
 const app = express();
 
@@ -71,6 +72,7 @@ app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/rules', rulesRoutes);
 app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/regional', regionalRoutes);
+app.use('/api/v1/xp-h2h', xpH2hRoutes);
 
 // Error Handling
 app.use(notFoundHandler);

@@ -67,7 +67,7 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
     if (_pendingOut == null || _pendingIn == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Review Transfer'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -83,8 +83,8 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm Transfer')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Confirm Transfer')),
         ],
       ),
     );

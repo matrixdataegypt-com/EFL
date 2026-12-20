@@ -83,6 +83,15 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> delete(String path, {dynamic body}) async {
+    try {
+      final res = await dio.delete(path, data: body);
+      return _unwrap(res);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
   dynamic _unwrap(Response res) {
     final body = res.data;
     if (body is Map<String, dynamic> && body.containsKey('success')) {

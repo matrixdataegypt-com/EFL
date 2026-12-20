@@ -23,6 +23,9 @@ import '../../features/team/chips_screen.dart';
 import '../../features/team/my_team_screen.dart';
 import '../../features/transfers/transfer_history_screen.dart';
 import '../../features/transfers/transfers_screen.dart';
+import '../../features/xp/h2h_screen.dart';
+import '../../features/xp/player_level_screen.dart';
+import '../../features/xp/xp_leaderboards_screen.dart';
 import '../../shared/widgets/efl_shell.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -124,6 +127,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/regional-wars',
         builder: (_, __) => const RegionalWarsScreen(),
+      ),
+      GoRoute(
+        path: '/xp-level',
+        builder: (_, __) => const PlayerLevelScreen(),
+      ),
+      GoRoute(
+        path: '/h2h',
+        builder: (_, __) => const H2hScreen(),
+      ),
+      GoRoute(
+        path: '/xp-leaderboards',
+        builder: (_, __) => const XpLeaderboardsScreen(),
       ),
     ],
   );

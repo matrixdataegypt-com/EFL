@@ -65,4 +65,13 @@ router.patch('/profile', authenticate, async (req, res, next) => {
   }
 });
 
+router.delete('/account', authenticate, async (req, res, next) => {
+  try {
+    await prisma.user.delete({ where: { id: req.user.id } });
+    res.json({ success: true, data: { deleted: true } });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

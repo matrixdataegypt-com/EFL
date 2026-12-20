@@ -660,3 +660,155 @@ model RegionalCompetitionHistory {
   @@index([gameweekNumber])
   @@map("regional_competition_history")
 }
+
+// ============================================================
+// XP LEVEL SYSTEM & HEAD-TO-HEAD (H2H)
+// ============================================================
+
+model XpLevel {
+  id         String   @id @default(uuid())
+  level      Int      @unique // 1..9
+  name       String
+  nameAr     String   @map("name_ar")
+  minXp      Int      @map("min_xp")
+  badgeColor String   @default("#D6A63C") @map("badge_color")
+  badgeIcon  String   @default("star") @map("badge_icon")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("xp_levels")
+}
+
+model XpH2hConfig {
+  id                 String   @id @default("default")
+  rulesJson          Json     @map("rules_json")
+  activeSeasonNumber Int      @default(2026) @map("active_season_number")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("xp_h2h_config")
+}
+
+model UserXpProfile {
+  id              String   @id @default(uuid())
+  userId          String   @unique @map("user_id")
+  lifetimeXp      Int      @default(0) @map("lifetime_xp")
+  seasonXp        Int      @default(0) @map("season_xp")
+  currentLevel    Int      @default(1) @map("current_level")
+  currentStreak   Int      @default(0) @map("current_streak")
+  bestStreak      Int      @default(0) @map("best_streak")
+  totalH2hWins    Int      @default(0) @map("total_h2h_wins")
+  totalH2hDraws   Int      @default(0) @map("total_h2h_draws")
+  totalH2hLosses  Int      @default(0) @map("total_h2h_losses")
+  seasonNumber    Int      @default(2026) @map("season_number")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([lifetimeXp(sort: Desc)])
+  @@index([seasonXp(sort: Desc)])
+  @@map("user_xp_profiles")
+}
+
+model XpTransaction {
+  id             String   @id @default(uuid())
+  userId         String   @map("user_id")
+  amount         Int
+  type           String   // MATCH_RESULT | PERFORMANCE_BONUS | ACHIEVEMENT | REVERSAL | ADMIN_ADJUSTMENT
+  category       String   @default("LIFETIME_AND_SEASON") // LIFETIME_AND_SEASON | LIFETIME_ONLY
+  seasonNumber   Int      @default(2026) @map("season_number")
+  referenceType  String?  @map("reference_type") // H2H_MATCH | ACHIEVEMENT | ADMIN
+  referenceId    String?  @map("reference_id")
+  idempotencyKey String   @unique @map("idempotency_key")
+  description    String
+  adminId        String?  @map("admin_id")
+  reason         String?
+  reversedTxId   String?  @map("reversed_tx_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([seasonNumber])
+  @@map("xp_transactions")
+}
+
+model UserAchievement {
+  id           String   @id @default(uuid())
+  userId       String   @map("user_id")
+  code         String   // FIRST_H2H_WIN | STREAK_3 | STREAK_5 | STREAK_10 | COMEBACK | SEASON_CHAMPION
+  seasonNumber Int      @default(0) @map("season_number") // 0 = lifetime-once
+  xpAwarded    Int      @map("xp_awarded")
+  matchId      String?  @map("match_id")
+  unlockedAt   DateTime @default(now()) @map("unlocked_at")
+
+  @@unique([userId, code, seasonNumber])
+  @@index([userId])
+  @@map("user_achievements")
+}
+
+model H2hSeason {
+  id             String    @id @default(uuid())
+  seasonNumber   Int       @unique @map("season_number")
+  name           String
+  status         String    @default("ACTIVE") // ACTIVE | FINISHED
+  championUserId String?   @map("champion_user_id")
+  startedAt      DateTime  @default(now()) @map("started_at")
+  endedAt        DateTime? @map("ended_at")
+
+  @@map("h2h_seasons")
+}
+
+model H2hMatch {
+  id                 String    @id @default(uuid())
+  seasonId           String    @map("season_id")
+  gameweekId         String    @map("gameweek_id")
+  playerAId          String    @map("player_a_id")
+  playerBId          String    @map("player_b_id")
+  teamAFantasyPoints Int       @default(0) @map("team_a_fantasy_points")
+  teamBFantasyPoints Int       @default(0) @map("team_b_fantasy_points")
+  winnerId           String?   @map("winner_id")
+  isDraw             Boolean   @default(false) @map("is_draw")
+  status             String    @default("SCHEDULED") // SCHEDULED | LIVE | OFFICIAL | REVERSED
+  isSuspicious       Boolean   @default(false) @map("is_suspicious")
+  suspiciousReason   String?   @map("suspicious_reason")
+  xpProcessed        Boolean   @default(false) @map("xp_processed")
+  officializedAt     DateTime? @map("officialized_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@unique([seasonId, gameweekId, playerAId, playerBId])
+  @@index([seasonId, gameweekId])
+  @@index([playerAId])
+  @@index([playerBId])
+  @@map("h2h_matches")
+}
+
+model H2hStanding {
+  id                   String   @id @default(uuid())
+  seasonId             String   @map("season_id")
+  userId               String   @map("user_id")
+  played               Int      @default(0)
+  wins                 Int      @default(0)
+  draws                Int      @default(0)
+  losses               Int      @default(0)
+  h2hPoints            Int      @default(0) @map("h2h_points")
+  fantasyPointsFor     Int      @default(0) @map("fantasy_points_for")
+  fantasyPointsAgainst Int      @default(0) @map("fantasy_points_against")
+  pointsDiff           Int      @default(0) @map("points_diff")
+  rank                 Int?
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  @@unique([seasonId, userId])
+  @@index([seasonId, h2hPoints(sort: Desc), pointsDiff(sort: Desc), fantasyPointsFor(sort: Desc)])
+  @@map("h2h_standings")
+}
+
+model LeaderboardSnapshot {
+  id             String   @id @default(uuid())
+  boardType      String   @map("board_type") // GLOBAL_LIFETIME_XP | SEASON_XP | H2H_STANDINGS | WEEKLY_XP
+  seasonNumber   Int      @default(2026) @map("season_number")
+  gameweekNumber Int?     @map("gameweek_number")
+  userId         String   @map("user_id")
+  rank           Int
+  score          Int
+  metadataJson   Json?    @map("metadata_json")
+  recordedAt     DateTime @default(now()) @map("recorded_at")
+
+  @@index([boardType, seasonNumber, gameweekNumber])
+  @@map("leaderboard_snapshots")
+}

@@ -42,25 +42,28 @@ class _LeaguesScreenState extends ConsumerState<LeaguesScreen> {
     final nameCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Create Private League'),
         content: TextField(
           controller: nameCtrl,
           decoration: const InputDecoration(hintText: 'League Name'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Create')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Create')),
         ],
       ),
     );
     if (ok != true || nameCtrl.text.trim().length < 2) return;
     try {
-      await ref.read(apiClientProvider).post('/leagues', body: {
+      final created = await ref.read(apiClientProvider).post('/leagues', body: {
         'name': nameCtrl.text.trim(),
         'type': _tab == 2 ? 'H2H' : 'PRIVATE',
-      });
-      _load();
+      }) as Map<String, dynamic>?;
+      await _load();
+      if (mounted && created?['id'] != null) {
+        context.push('/leagues/${created!['id']}');
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
@@ -70,22 +73,28 @@ class _LeaguesScreenState extends ConsumerState<LeaguesScreen> {
     final codeCtrl = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Join League'),
         content: TextField(
           controller: codeCtrl,
           decoration: const InputDecoration(hintText: 'Invitation Code (e.g. EFL-9482)'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Join')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Join')),
         ],
       ),
     );
     if (ok != true || codeCtrl.text.trim().isEmpty) return;
     try {
-      await ref.read(apiClientProvider).post('/leagues/join', body: {'code': codeCtrl.text.trim()});
-      _load();
+      final joined = await ref.read(apiClientProvider).post(
+        '/leagues/join',
+        body: {'code': codeCtrl.text.trim()},
+      ) as Map<String, dynamic>?;
+      await _load();
+      if (mounted && joined?['id'] != null) {
+        context.push('/leagues/${joined!['id']}');
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }

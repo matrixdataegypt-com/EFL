@@ -1,0 +1,528 @@
+const prisma = require('../config/prisma');
+const { AppError } = require('../middleware/errorHandler');
+const {
+  DEFAULT_XP_LEVELS,
+  DEFAULT_XP_H2H_RULES,
+  calculateLevelProgress,
+  evaluateMatchOutcome,
+  sortH2hStandings,
+  detectSuspiciousMatchup,
+} = require('./xpH2hEngine');
+
+async function ensureDefaults() {
+  const levelCount = await prisma.xpLevel.count();
+  if (levelCount === 0) {
+    for (const lvl of DEFAULT_XP_LEVELS) {
+      await prisma.xpLevel.upsert({
+        where: { level: lvl.level },
+        create: lvl,
+        update: {},
+      });
+    }
+  }
+
+  let cfg = await prisma.xpH2hConfig.findUnique({ where: { id: 'default' } });
+  if (!cfg) {
+    cfg = await prisma.xpH2hConfig.create({
+      data: {
+        id: 'default',
+        rulesJson: DEFAULT_XP_H2H_RULES,
+        activeSeasonNumber: 2026,
+      },
+    });
+  }
+
+  let season = await prisma.h2hSeason.findUnique({
+    where: { seasonNumber: cfg.activeSeasonNumber },
+  });
+  if (!season) {
+    season = await prisma.h2hSeason.create({
+      data: {
+        seasonNumber: cfg.activeSeasonNumber,
+        name: `EFL H2H Season ${cfg.activeSeasonNumber}/${String(cfg.activeSeasonNumber + 1).slice(-2)}`,
+        status: 'ACTIVE',
+      },
+    });
+  }
+
+  return { cfg, season };
+}
+
+async function getConfigAndLevels() {
+  const { cfg, season } = await ensureDefaults();
+  const levels = await prisma.xpLevel.findMany({ orderBy: { level: 'asc' } });
+  const rules = cfg.rulesJson || DEFAULT_XP_H2H_RULES;
+  return { cfg, season, levels, rules };
+}
+
+async function getOrCreateProfile(userId, seasonNumber) {
+  let profile = await prisma.userXpProfile.findUnique({ where: { userId } });
+  if (!profile) {
+    profile = await prisma.userXpProfile.create({
+      data: { userId, seasonNumber },
+    });
+  }
+  return profile;
+}
+
+async function getUserXpSummary(userId) {
+  const { season, levels } = await getConfigAndLevels();
+  const profile = await getOrCreateProfile(userId, season.seasonNumber);
+  const levelInfo = calculateLevelProgress(profile.lifetimeXp, levels);
+  const achievements = await prisma.userAchievement.findMany({
+    where: { userId },
+    orderBy: { unlockedAt: 'desc' },
+  });
+  const transactions = await prisma.xpTransaction.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+    take: 30,
+  });
+
+  return {
+    profile,
+    levelInfo,
+    levels,
+    achievements,
+    transactions,
+    activeSeason: season,
+  };
+}
+
+async function createH2hMatch({ gameweekId, playerAId, playerBId }) {
+  if (!playerAId || !playerBId || playerAId === playerBId) {
+    throw new AppError('Self-matches are not allowed.', 400, 'SELF_MATCH_FORBIDDEN');
+  }
+  const { season, rules } = await getConfigAndLevels();
+
+  const pairCount = await prisma.h2hMatch.count({
+    where: {
+      seasonId: season.id,
+      OR: [
+        { playerAId, playerBId },
+        { playerAId: playerBId, playerBId: playerAId },
+      ],
+    },
+  });
+
+  const suspicion = detectSuspiciousMatchup({ matchCountBetweenPair: pairCount + 1, rules });
+
+  const match = await prisma.h2hMatch.create({
+    data: {
+      seasonId: season.id,
+      gameweekId,
+      playerAId,
+      playerBId,
+      status: 'SCHEDULED',
+      isSuspicious: suspicion.isSuspicious,
+      suspiciousReason: suspicion.reason,
+    },
+  });
+
+  return match;
+}
+
+async function officializeH2hMatch(matchId, { teamAFantasyPoints, teamBFantasyPoints } = {}) {
+  const { season, levels, rules } = await getConfigAndLevels();
+  const match = await prisma.h2hMatch.findUnique({ where: { id: matchId } });
+  if (!match) throw new AppError('H2H match not found.', 404, 'MATCH_NOT_FOUND');
+  if (match.xpProcessed || match.status === 'OFFICIAL') {
+    throw new AppError('Match already officialized (duplicate XP prevented).', 409, 'ALREADY_OFFICIALIZED');
+  }
+  if (match.playerAId === match.playerBId) {
+    throw new AppError('Self-matches cannot be officialized.', 400, 'SELF_MATCH_FORBIDDEN');
+  }
+
+  const ptsA = teamAFantasyPoints !== undefined ? Number(teamAFantasyPoints) : match.teamAFantasyPoints;
+  const ptsB = teamBFantasyPoints !== undefined ? Number(teamBFantasyPoints) : match.teamBFantasyPoints;
+
+  const outcome = evaluateMatchOutcome({
+    playerAId: match.playerAId,
+    playerBId: match.playerBId,
+    teamAFantasyPoints: ptsA,
+    teamBFantasyPoints: ptsB,
+    rules,
+  });
+
+  const result = await prisma.$transaction(async (tx) => {
+    const updatedMatch = await tx.h2hMatch.update({
+      where: { id: match.id },
+      data: {
+        teamAFantasyPoints: ptsA,
+        teamBFantasyPoints: ptsB,
+        winnerId: outcome.winnerId,
+        isDraw: outcome.isDraw,
+        status: 'OFFICIAL',
+        xpProcessed: true,
+        officializedAt: new Date(),
+      },
+    });
+
+    const players = [
+      {
+        userId: match.playerAId,
+        oppId: match.playerBId,
+        ptsFor: ptsA,
+        ptsAgainst: ptsB,
+        h2hPts: outcome.h2hPointsA,
+        resultXp: outcome.resultXpA,
+        bonusXp: match.isSuspicious ? 0 : outcome.bonusXpA,
+        isWin: outcome.winnerId === match.playerAId,
+        isDraw: outcome.isDraw,
+      },
+      {
+        userId: match.playerBId,
+        oppId: match.playerAId,
+        ptsFor: ptsB,
+        ptsAgainst: ptsA,
+        h2hPts: outcome.h2hPointsB,
+        resultXp: outcome.resultXpB,
+        bonusXp: match.isSuspicious ? 0 : outcome.bonusXpB,
+        isWin: outcome.winnerId === match.playerBId,
+        isDraw: outcome.isDraw,
+      },
+    ];
+
+    const xpSummary = {};
+
+    for (const p of players) {
+      let profile = await tx.userXpProfile.findUnique({ where: { userId: p.userId } });
+      if (!profile) {
+        profile = await tx.userXpProfile.create({
+          data: { userId: p.userId, seasonNumber: season.seasonNumber },
+        });
+      }
+
+      const oldLevel = profile.currentLevel;
+      let totalGained = 0;
+
+      // 1. Match Result XP
+      await tx.xpTransaction.create({
+        data: {
+          userId: p.userId,
+          amount: p.resultXp,
+          type: 'MATCH_RESULT',
+          category: 'LIFETIME_AND_SEASON',
+          seasonNumber: season.seasonNumber,
+          referenceType: 'H2H_MATCH',
+          referenceId: match.id,
+          idempotencyKey: `match:${match.id}:result:${p.userId}`,
+          description: p.isDraw ? 'H2H Draw XP' : p.isWin ? 'H2H Win XP' : 'H2H Loss XP',
+        },
+      });
+      totalGained += p.resultXp;
+
+      // 2. Performance Bonus XP (only for winner, if not suspicious)
+      if (p.bonusXp > 0) {
+        await tx.xpTransaction.create({
+          data: {
+            userId: p.userId,
+            amount: p.bonusXp,
+            type: 'PERFORMANCE_BONUS',
+            category: 'LIFETIME_AND_SEASON',
+            seasonNumber: season.seasonNumber,
+            referenceType: 'H2H_MATCH',
+            referenceId: match.id,
+            idempotencyKey: `match:${match.id}:bonus:${p.userId}`,
+            description: `Performance Bonus (+${outcome.diff} pts margin)`,
+          },
+        });
+        totalGained += p.bonusXp;
+      }
+
+      // 3. Streak & Achievements
+      const nextStreak = p.isWin ? profile.currentStreak + 1 : 0;
+      const nextBestStreak = Math.max(profile.bestStreak, nextStreak);
+      const achRules = rules.achievements || DEFAULT_XP_H2H_RULES.achievements;
+
+      const unlockIfEligible = async (code, seasonNum = 0) => {
+        const def = achRules[code];
+        if (!def || def.xp <= 0) return;
+        const exists = await tx.userAchievement.findUnique({
+          where: { userId_code_seasonNumber: { userId: p.userId, code, seasonNumber: seasonNum } },
+        });
+        if (exists) return;
+
+        await tx.userAchievement.create({
+          data: {
+            userId: p.userId,
+            code,
+            seasonNumber: seasonNum,
+            xpAwarded: def.xp,
+            matchId: match.id,
+          },
+        });
+        await tx.xpTransaction.create({
+          data: {
+            userId: p.userId,
+            amount: def.xp,
+            type: 'ACHIEVEMENT',
+            category: 'LIFETIME_AND_SEASON',
+            seasonNumber: season.seasonNumber,
+            referenceType: 'ACHIEVEMENT',
+            referenceId: `${code}:${match.id}`,
+            idempotencyKey: `ach:${p.userId}:${code}:${seasonNum}:${match.id}`,
+            description: `Achievement Unlocked: ${def.name}`,
+          },
+        });
+        totalGained += def.xp;
+      };
+
+      if (p.isWin && !match.isSuspicious) {
+        if (profile.totalH2hWins === 0) await unlockIfEligible('FIRST_H2H_WIN', 0);
+        if (nextStreak >= 3) await unlockIfEligible('STREAK_3', season.seasonNumber);
+        if (nextStreak >= 5) await unlockIfEligible('STREAK_5', season.seasonNumber);
+        if (nextStreak >= 10) await unlockIfEligible('STREAK_10', season.seasonNumber);
+      }
+
+      const newLifetime = profile.lifetimeXp + totalGained;
+      const newSeason = profile.seasonXp + totalGained;
+      const levelInfo = calculateLevelProgress(newLifetime, levels);
+
+      await tx.userXpProfile.update({
+        where: { userId: p.userId },
+        data: {
+          lifetimeXp: newLifetime,
+          seasonXp: newSeason,
+          currentLevel: levelInfo.currentLevel,
+          currentStreak: nextStreak,
+          bestStreak: nextBestStreak,
+          totalH2hWins: profile.totalH2hWins + (p.isWin ? 1 : 0),
+          totalH2hDraws: profile.totalH2hDraws + (p.isDraw ? 1 : 0),
+          totalH2hLosses: profile.totalH2hLosses + (!p.isWin && !p.isDraw ? 1 : 0),
+        },
+      });
+
+      if (levelInfo.currentLevel > oldLevel) {
+        await tx.notification.create({
+          data: {
+            userId: p.userId,
+            type: 'SYSTEM',
+            title: `Level Up! You reached ${levelInfo.levelName}`,
+            titleAr: `ترقية مستوى! وصلت إلى ${levelInfo.levelNameAr}`,
+            body: `Congratulations! You reached Level ${levelInfo.currentLevel} (${levelInfo.levelName}) with ${newLifetime} Lifetime XP.`,
+            bodyAr: `مبروك! وصلت إلى المستوى ${levelInfo.currentLevel} (${levelInfo.levelNameAr}) برصيد ${newLifetime} XP.`,
+          },
+        });
+      }
+
+      // 4. Update H2H Standing
+      const existingStanding = await tx.h2hStanding.findUnique({
+        where: { seasonId_userId: { seasonId: season.id, userId: p.userId } },
+      });
+
+      if (!existingStanding) {
+        await tx.h2hStanding.create({
+          data: {
+            seasonId: season.id,
+            userId: p.userId,
+            played: 1,
+            wins: p.isWin ? 1 : 0,
+            draws: p.isDraw ? 1 : 0,
+            losses: !p.isWin && !p.isDraw ? 1 : 0,
+            h2hPoints: p.h2hPts,
+            fantasyPointsFor: p.ptsFor,
+            fantasyPointsAgainst: p.ptsAgainst,
+            pointsDiff: p.ptsFor - p.ptsAgainst,
+          },
+        });
+      } else {
+        const newFor = existingStanding.fantasyPointsFor + p.ptsFor;
+        const newAgainst = existingStanding.fantasyPointsAgainst + p.ptsAgainst;
+        await tx.h2hStanding.update({
+          where: { id: existingStanding.id },
+          data: {
+            played: existingStanding.played + 1,
+            wins: existingStanding.wins + (p.isWin ? 1 : 0),
+            draws: existingStanding.draws + (p.isDraw ? 1 : 0),
+            losses: existingStanding.losses + (!p.isWin && !p.isDraw ? 1 : 0),
+            h2hPoints: existingStanding.h2hPoints + p.h2hPts,
+            fantasyPointsFor: newFor,
+            fantasyPointsAgainst: newAgainst,
+            pointsDiff: newFor - newAgainst,
+          },
+        });
+      }
+
+      xpSummary[p.userId] = { gained: totalGained, newLifetime, newLevel: levelInfo.currentLevel };
+    }
+
+    // Recompute H2H ranks
+    const allStandings = await tx.h2hStanding.findMany({ where: { seasonId: season.id } });
+    const sorted = sortH2hStandings(allStandings);
+    for (let i = 0; i < sorted.length; i++) {
+      await tx.h2hStanding.update({
+        where: { id: sorted[i].id },
+        data: { rank: i + 1 },
+      });
+    }
+
+    return { match: updatedMatch, xpSummary };
+  });
+
+  return result;
+}
+
+async function reverseH2hMatch(matchId, adminId, reason) {
+  if (!reason || reason.trim().length < 3) {
+    throw new AppError('A valid reason is required to reverse a match.', 400, 'REASON_REQUIRED');
+  }
+  const { levels } = await getConfigAndLevels();
+  const match = await prisma.h2hMatch.findUnique({ where: { id: matchId } });
+  if (!match) throw new AppError('Match not found.', 404, 'MATCH_NOT_FOUND');
+  if (match.status !== 'OFFICIAL') {
+    throw new AppError('Only OFFICIAL matches can be reversed.', 400, 'NOT_OFFICIAL');
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const txs = await tx.xpTransaction.findMany({
+      where: {
+        OR: [
+          { referenceType: 'H2H_MATCH', referenceId: matchId },
+          { referenceType: 'ACHIEVEMENT', referenceId: { endsWith: `:${matchId}` } },
+        ],
+      },
+    });
+
+    for (const orig of txs) {
+      await tx.xpTransaction.create({
+        data: {
+          userId: orig.userId,
+          amount: -orig.amount,
+          type: 'REVERSAL',
+          category: orig.category,
+          seasonNumber: orig.seasonNumber,
+          referenceType: 'H2H_MATCH',
+          referenceId: matchId,
+          idempotencyKey: `rev:${orig.id}`,
+          description: `Reversal of ${orig.type}: ${reason}`,
+          adminId,
+          reason,
+          reversedTxId: orig.id,
+        },
+      });
+
+      const prof = await tx.userXpProfile.findUnique({ where: { userId: orig.userId } });
+      if (prof) {
+        const nextLife = Math.max(0, prof.lifetimeXp - orig.amount);
+        const nextSeas = Math.max(0, prof.seasonXp - orig.amount);
+        const lvl = calculateLevelProgress(nextLife, levels);
+        await tx.userXpProfile.update({
+          where: { userId: orig.userId },
+          data: {
+            lifetimeXp: nextLife,
+            seasonXp: nextSeas,
+            currentLevel: lvl.currentLevel,
+          },
+        });
+      }
+    }
+
+    const updated = await tx.h2hMatch.update({
+      where: { id: matchId },
+      data: { status: 'REVERSED', xpProcessed: false },
+    });
+
+    return { reversedMatch: updated, transactionsReversed: txs.length };
+  });
+}
+
+async function adminAdjustXp({ userId, amount, category = 'LIFETIME_AND_SEASON', reason, adminId }) {
+  if (!reason || reason.trim().length < 3) {
+    throw new AppError('Audit reason is required for XP adjustments.', 400, 'REASON_REQUIRED');
+  }
+  const { season, levels } = await getConfigAndLevels();
+  const profile = await getOrCreateProfile(userId, season.seasonNumber);
+
+  return prisma.$transaction(async (tx) => {
+    const newLife = Math.max(0, profile.lifetimeXp + amount);
+    const newSeas =
+      category === 'LIFETIME_ONLY' ? profile.seasonXp : Math.max(0, profile.seasonXp + amount);
+    const lvl = calculateLevelProgress(newLife, levels);
+
+    await tx.xpTransaction.create({
+      data: {
+        userId,
+        amount,
+        type: 'ADMIN_ADJUSTMENT',
+        category,
+        seasonNumber: season.seasonNumber,
+        referenceType: 'ADMIN',
+        referenceId: adminId,
+        idempotencyKey: `admin:${adminId}:${userId}:${Date.now()}`,
+        description: `Admin XP Adjustment: ${reason}`,
+        adminId,
+        reason,
+      },
+    });
+
+    const updated = await tx.userXpProfile.update({
+      where: { userId },
+      data: {
+        lifetimeXp: newLife,
+        seasonXp: newSeas,
+        currentLevel: lvl.currentLevel,
+      },
+    });
+
+    return updated;
+  });
+}
+
+async function startNewSeason(newSeasonNumber, name) {
+  const { season } = await getConfigAndLevels();
+  if (newSeasonNumber <= season.seasonNumber) {
+    throw new AppError('New season number must be greater than current season.', 400, 'INVALID_SEASON');
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const topStanding = await tx.h2hStanding.findFirst({
+      where: { seasonId: season.id },
+      orderBy: [{ h2hPoints: 'desc' }, { pointsDiff: 'desc' }, { fantasyPointsFor: 'desc' }],
+    });
+
+    await tx.h2hSeason.update({
+      where: { id: season.id },
+      data: {
+        status: 'FINISHED',
+        championUserId: topStanding?.userId || null,
+        endedAt: new Date(),
+      },
+    });
+
+    const newSeason = await tx.h2hSeason.create({
+      data: {
+        seasonNumber: newSeasonNumber,
+        name: name || `EFL H2H Season ${newSeasonNumber}/${String(newSeasonNumber + 1).slice(-2)}`,
+        status: 'ACTIVE',
+      },
+    });
+
+    await tx.xpH2hConfig.update({
+      where: { id: 'default' },
+      data: { activeSeasonNumber: newSeasonNumber },
+    });
+
+    // Reset Season XP ONLY — never touch Lifetime XP or currentLevel
+    await tx.userXpProfile.updateMany({
+      data: {
+        seasonXp: 0,
+        currentStreak: 0,
+        seasonNumber: newSeasonNumber,
+      },
+    });
+
+    return newSeason;
+  });
+}
+
+module.exports = {
+  ensureDefaults,
+  getConfigAndLevels,
+  getUserXpSummary,
+  createH2hMatch,
+  officializeH2hMatch,
+  reverseH2hMatch,
+  adminAdjustXp,
+  startNewSeason,
+};

@@ -5,10 +5,14 @@ allprojects {
     }
 }
 
+val customBuildDir = System.getenv("EFL_BUILD_DIR")
 val newBuildDir: Directory =
-    rootProject.layout.buildDirectory
-        .dir("../../build")
-        .get()
+    if (customBuildDir != null && customBuildDir.isNotEmpty())
+        rootProject.layout.projectDirectory.dir(customBuildDir)
+    else
+        rootProject.layout.buildDirectory
+            .dir("../../build")
+            .get()
 rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
