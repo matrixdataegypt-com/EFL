@@ -266,8 +266,16 @@ function calculateTeamGameweekPoints({
     : rules.captainMultiplier;
 
   const captainSlot = slots.find((s) => s.playerId === captainId);
-  const captainPlayed = captainSlot && (captainSlot.minutes || 0) > 0;
-  const activeMultiplierPlayerId = captainPlayed ? captainId : viceCaptainId;
+  const captainPlayed = Boolean(captainSlot && (captainSlot.minutes || 0) > 0);
+  const viceCaptainSlot = slots.find((s) => s.playerId === viceCaptainId);
+  const viceCaptainPlayed = Boolean(viceCaptainSlot && (viceCaptainSlot.minutes || 0) > 0);
+  // The vice-captain receives the multiplier only when the captain does not play
+  // and the vice-captain appears. If neither plays, no captain bonus is awarded.
+  const activeMultiplierPlayerId = captainPlayed
+    ? captainId
+    : viceCaptainPlayed
+      ? viceCaptainId
+      : null;
 
   let startingPoints = 0;
   let benchPoints = 0;
