@@ -90,6 +90,79 @@ class _MyTeamScreenState extends ConsumerState<MyTeamScreen> {
     }
   }
 
+  void _applyFormation(String code) {
+    final parts = code.split('-').map((e) => int.tryParse(e) ?? 0).toList();
+    if (parts.length != 3 || _slots.length != 15) return;
+    final needDef = parts[0];
+    final needMid = parts[1];
+    final needFwd = parts[2];
+
+    final gks = _slots.where((s) => s['player']?['position'] == 'GK').toList();
+    final defs = _slots.where((s) => s['player']?['position'] == 'DEF').toList();
+    final mids = _slots.where((s) => s['player']?['position'] == 'MID').toList();
+    final fwds = _slots.where((s) => s['player']?['position'] == 'FWD').toList();
+
+    final starters = <Map<String, dynamic>>[
+      ...gks.take(1),
+      ...defs.take(needDef),
+      ...mids.take(needMid),
+      ...fwds.take(needFwd),
+    ];
+    final starterIds = starters.map((s) => s['playerId']).toSet();
+    final bench = _slots.where((s) => !starterIds.contains(s['playerId'])).toList();
+
+    setState(() {
+      _team = {...?_team, 'formation': code};
+      for (final s in starters) {
+        s['isStarting'] = true;
+        s['benchOrder'] = null;
+      }
+      for (var i = 0; i < bench.length; i++) {
+        bench[i]['isStarting'] = false;
+        bench[i]['benchOrder'] = i + 1;
+      }
+      _slots = [...starters, ...bench];
+    });
+  }
+
+  void _openFormationPicker() {
+    const formations = ['3-4-3', '3-5-2', '4-3-3', '4-4-2', '4-5-1', '5-3-2', '5-4-1'];
+    final current = _team?['formation']?.toString() ?? '3-4-3';
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Select Formation', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: formations.map((f) {
+                  final active = f == current;
+                  return ChoiceChip(
+                    label: Text(f, style: TextStyle(fontWeight: FontWeight.w800, color: active ? Colors.white : null)),
+                    selected: active,
+                    selectedColor: EflColors.navy,
+                    onSelected: (_) {
+                      Navigator.pop(sheetContext);
+                      _applyFormation(f);
+                    },
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openPlayerActions(Map<String, dynamic> slot) {
     final player = slot['player'] as Map<String, dynamic>;
     final playerId = slot['playerId'].toString();
@@ -253,16 +326,27 @@ class _MyTeamScreenState extends ConsumerState<MyTeamScreen> {
                       ],
                     ),
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: EflColors.lightSurfaceAlt,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: EflColors.lightBorder),
-                    ),
-                    child: Text(
-                      formation,
-                      style: const TextStyle(fontWeight: FontWeight.w800, color: EflColors.navy),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: _openFormationPicker,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: EflColors.lightSurfaceAlt,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: EflColors.lightBorder),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            formation,
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: EflColors.navy),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.keyboard_arrow_down, size: 16, color: EflColors.navy),
+                        ],
+                      ),
                     ),
                   ),
                 ],

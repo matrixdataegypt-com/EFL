@@ -204,7 +204,40 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                 const SizedBox(height: 6),
                 Row(
                   children: [
-                    Expanded(
+                    if (_pendingOut != null)
+            Container(
+              width: double.infinity,
+              color: EflColors.goldSoft,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.isAr
+                          ? 'تبديل ${_pendingOut!['name']} (${_pendingOut!['position']}) — يتم عرض لاعبي ${_pendingOut!['position']} فقط'
+                          : 'Replacing ${_pendingOut!['name']} (${_pendingOut!['position']}) — showing ${_pendingOut!['position']} only',
+                      style: const TextStyle(
+                        color: EflColors.navyDark,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _pendingOut = null;
+                        _pendingIn = null;
+                        _position = 'ALL';
+                      });
+                      _load();
+                    },
+                    child: Text(s.tr('Cancel', 'إلغاء')),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
                       child: DropdownButtonFormField<String?>(
                         initialValue: _clubId,
                         isDense: true,
@@ -223,7 +256,40 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Expanded(
+                    if (_pendingOut != null)
+            Container(
+              width: double.infinity,
+              color: EflColors.goldSoft,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.isAr
+                          ? 'تبديل ${_pendingOut!['name']} (${_pendingOut!['position']}) — يتم عرض لاعبي ${_pendingOut!['position']} فقط'
+                          : 'Replacing ${_pendingOut!['name']} (${_pendingOut!['position']}) — showing ${_pendingOut!['position']} only',
+                      style: const TextStyle(
+                        color: EflColors.navyDark,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _pendingOut = null;
+                        _pendingIn = null;
+                        _position = 'ALL';
+                      });
+                      _load();
+                    },
+                    child: Text(s.tr('Cancel', 'إلغاء')),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
                       child: DropdownButtonFormField<String>(
                         initialValue: _sort,
                         isDense: true,
@@ -244,6 +310,39 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
               ],
             ),
           ),
+          if (_pendingOut != null)
+            Container(
+              width: double.infinity,
+              color: EflColors.goldSoft,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.isAr
+                          ? 'تبديل ${_pendingOut!['name']} (${_pendingOut!['position']}) — يتم عرض لاعبي ${_pendingOut!['position']} فقط'
+                          : 'Replacing ${_pendingOut!['name']} (${_pendingOut!['position']}) — showing ${_pendingOut!['position']} only',
+                      style: const TextStyle(
+                        color: EflColors.navyDark,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _pendingOut = null;
+                        _pendingIn = null;
+                        _position = 'ALL';
+                      });
+                      _load();
+                    },
+                    child: Text(s.tr('Cancel', 'إلغاء')),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -275,7 +374,40 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                               ),
                               title: Row(
                                 children: [
-                                  Expanded(
+                                  if (_pendingOut != null)
+            Container(
+              width: double.infinity,
+              color: EflColors.goldSoft,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      s.isAr
+                          ? 'تبديل ${_pendingOut!['name']} (${_pendingOut!['position']}) — يتم عرض لاعبي ${_pendingOut!['position']} فقط'
+                          : 'Replacing ${_pendingOut!['name']} (${_pendingOut!['position']}) — showing ${_pendingOut!['position']} only',
+                      style: const TextStyle(
+                        color: EflColors.navyDark,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _pendingOut = null;
+                        _pendingIn = null;
+                        _position = 'ALL';
+                      });
+                      _load();
+                    },
+                    child: Text(s.tr('Cancel', 'إلغاء')),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
                                     child: Text(
                                       p['name']?.toString() ?? '',
                                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
@@ -313,13 +445,28 @@ class _TransfersScreenState extends ConsumerState<TransfersScreen> {
                                   size: 30,
                                 ),
                                 onPressed: () {
-                                  setState(() {
-                                    if (inSquad) {
+                                  if (inSquad) {
+                                    final pos = p['position']?.toString() ?? 'ALL';
+                                    setState(() {
                                       _pendingOut = p;
-                                    } else {
-                                      _pendingIn = p;
+                                      _pendingIn = null;
+                                      _position = pos;
+                                    });
+                                    _load();
+                                  } else {
+                                    if (_pendingOut != null &&
+                                        p['position'] != _pendingOut!['position']) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Please select a ${_pendingOut!['position']} player.',
+                                          ),
+                                        ),
+                                      );
+                                      return;
                                     }
-                                  });
+                                    setState(() => _pendingIn = p);
+                                  }
                                 },
                               ),
                             ),

@@ -131,7 +131,9 @@ class _PlayerLevelScreenState extends ConsumerState<PlayerLevelScreen> {
                               ? (isAr
                                   ? 'المتبقي ${levelInfo?['xpToNext'] ?? 0} XP للوصول إلى ${nextLevel['nameAr']}'
                                   : '${levelInfo?['xpToNext'] ?? 0} XP to ${nextLevel['name']} (Level ${nextLevel['level']})')
-                              : (isAr ? 'وصلت إلى أعلى مستوى!' : 'Maximum Level Reached!'),
+                              : (isAr
+                                  ? 'تم فتح نظام الرانك التنافسي (L9+ Ranked Arena)!'
+                                  : 'EFL Ranked Arena (L9+) Unlocked!'),
                           style: const TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                       ],

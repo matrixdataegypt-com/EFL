@@ -33,11 +33,68 @@ router.get('/users/:userId', authenticate, async (req, res, next) => {
       where: { id: req.params.userId },
       select: {
         id: true,
-        profile: { select: { fullName: true, favoriteClub: true } },
-        fantasyTeam: { select: { name: true, totalPoints: true } },
+        profile: { select: { fullName: true, avatarUrl: true, favoriteClub: true } },
+        regionalMembership: {
+          include: {
+            country: { select: { name: true, nameAr: true } },
+            governorate: { select: { id: true, name: true, nameAr: true } },
+            area: { select: { id: true, name: true, nameAr: true } },
+          },
+        },
+        fantasyTeam: {
+          select: {
+            id: true,
+            name: true,
+            formation: true,
+            totalPoints: true,
+            overallRank: true,
+            captainId: true,
+            viceCaptainId: true,
+            players: {
+              include: {
+                player: { include: { club: true } },
+              },
+              orderBy: [{ isStarting: 'desc' }, { benchOrder: 'asc' }],
+            },
+          },
+        },
       },
     });
     if (!user) throw new AppError('User not found.', 404, 'USER_NOT_FOUND');
+
+    const myPts = user.fantasyTeam?.totalPoints ?? 0;
+    const globalRank =
+      user.fantasyTeam?.overallRank ??
+      (await prisma.fantasyTeam.count({ where: { totalPoints: { gt: myPts } } })) + 1;
+
+    let governorateRank = null;
+    let areaRank = null;
+    if (user.regionalMembership) {
+      const govPeers = await prisma.regionalMembership.findMany({
+        where: { governorateId: user.regionalMembership.governorateId },
+        select: { userId: true },
+      });
+      governorateRank =
+        (await prisma.fantasyTeam.count({
+          where: {
+            userId: { in: govPeers.map((p) => p.userId) },
+            totalPoints: { gt: myPts },
+          },
+        })) + 1;
+
+      const areaPeers = await prisma.regionalMembership.findMany({
+        where: { areaId: user.regionalMembership.areaId },
+        select: { userId: true },
+      });
+      areaRank =
+        (await prisma.fantasyTeam.count({
+          where: {
+            userId: { in: areaPeers.map((p) => p.userId) },
+            totalPoints: { gt: myPts },
+          },
+        })) + 1;
+    }
+
     res.json({
       success: true,
       data: {
@@ -45,6 +102,13 @@ router.get('/users/:userId', authenticate, async (req, res, next) => {
         profile: summary.profile,
         levelInfo: summary.levelInfo,
         achievements: summary.achievements,
+        ranks: {
+          globalRank,
+          governorateRank,
+          governorate: user.regionalMembership?.governorate || null,
+          areaRank,
+          area: user.regionalMembership?.area || null,
+        },
       },
     });
   } catch (err) {
@@ -242,10 +306,15 @@ router.get('/leaderboards', authenticate, async (req, res, next) => {
       }
     }
 
-    const orderField = board === 'season' ? 'seasonXp' : 'lifetimeXp';
+    const orderField = board === 'season' || board === 'ranked' ? 'seasonXp' : 'lifetimeXp';
+    const whereClause = board === 'ranked'
+      ? { currentLevel: { gte: 9 } }
+      : filterUserIds
+          ? { userId: { in: filterUserIds } }
+          : undefined;
     const profiles = await prisma.userXpProfile.findMany({
-      where: filterUserIds ? { userId: { in: filterUserIds } } : undefined,
-      orderBy: { [orderField]: 'desc' },
+      where: whereClause,
+      orderBy: [{ [orderField]: 'desc' }, { lifetimeXp: 'desc' }, { totalH2hWins: 'desc' }],
       take: 100,
     });
 

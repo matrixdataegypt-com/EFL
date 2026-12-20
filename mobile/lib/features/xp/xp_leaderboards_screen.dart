@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/efl_colors.dart';
 import '../../providers/app_providers.dart';
 import '../../shared/widgets/efl_app_bar.dart';
@@ -18,6 +19,7 @@ class _XpLeaderboardsScreenState extends ConsumerState<XpLeaderboardsScreen> {
   List<dynamic> _items = [];
 
   final _boards = const [
+    ('ranked', 'Ranked (L9+)', 'التصنيف (L9+)'),
     ('global_lifetime', 'Global XP', 'العالمي'),
     ('season', 'Season XP', 'الموسم'),
     ('h2h', 'H2H', 'المواجهات'),
@@ -107,6 +109,9 @@ class _XpLeaderboardsScreenState extends ConsumerState<XpLeaderboardsScreen> {
                             color: isMe ? EflColors.goldSoft : null,
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
+                              onTap: item['userId'] != null
+                                  ? () => context.push('/manager/${item['userId']}')
+                                  : null,
                               leading: CircleAvatar(
                                 backgroundColor: EflColors.navy,
                                 child: Text(

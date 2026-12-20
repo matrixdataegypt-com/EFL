@@ -24,6 +24,7 @@ import '../../features/team/my_team_screen.dart';
 import '../../features/transfers/transfer_history_screen.dart';
 import '../../features/transfers/transfers_screen.dart';
 import '../../features/xp/h2h_screen.dart';
+import '../../features/xp/manager_profile_screen.dart';
 import '../../features/xp/player_level_screen.dart';
 import '../../features/xp/xp_leaderboards_screen.dart';
 import '../../shared/widgets/efl_shell.dart';
@@ -139,6 +140,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/xp-leaderboards',
         builder: (_, __) => const XpLeaderboardsScreen(),
+      ),
+      GoRoute(
+        path: '/manager/:userId',
+        builder: (_, state) => ManagerProfileScreen(userId: state.pathParameters['userId']!),
       ),
     ],
   );
