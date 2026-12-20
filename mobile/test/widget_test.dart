@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:efl_mobile/core/constants/efl_ranks.dart';
 import 'package:efl_mobile/core/l10n/efl_currency.dart';
 import 'package:efl_mobile/core/theme/efl_theme.dart';
 import 'package:efl_mobile/features/auth/welcome_auth_screen.dart';
@@ -10,6 +11,17 @@ import 'package:efl_mobile/features/profile/privacy_policy_screen.dart';
 import 'package:efl_mobile/features/profile/profile_screen.dart';
 
 void main() {
+  test('EflRanks maps all 9 approved ranked artwork assets', () {
+    expect(EflRanks.tiers.length, 9);
+    expect(EflRanks.byLevel(1).name, 'Rookie');
+    expect(EflRanks.byLevel(9).name, 'EFL Unreal');
+    expect(EflRanks.byXp(0).level, 1);
+    expect(EflRanks.byXp(15000).level, 9);
+    for (final tier in EflRanks.tiers) {
+      expect(tier.assetPath.startsWith('assets/ranked/'), isTrue);
+    }
+  });
+
   test('EflCurrency formats 120M EGP in English and Arabic', () {
     expect(EflCurrency.initialBudgetMillions, 120.0);
     expect(EflCurrency.initialBudgetEgp, 120000000);

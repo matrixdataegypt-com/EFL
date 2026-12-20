@@ -5,6 +5,7 @@ import '../../core/theme/efl_colors.dart';
 import '../../providers/app_providers.dart';
 import '../../shared/widgets/efl_app_bar.dart';
 import '../../shared/widgets/efl_avatar.dart';
+import '../../shared/widgets/efl_rank_badge.dart';
 import '../../shared/widgets/efl_widgets.dart';
 
 class ArenaHomeScreen extends ConsumerStatefulWidget {
@@ -62,7 +63,6 @@ class _ArenaHomeScreenState extends ConsumerState<ArenaHomeScreen> {
     final daily = (_data?['dailyChallenges'] as List?) ?? [];
     final leaders = (_data?['leaderboardPreview'] as List?) ?? [];
 
-    final rankName = isAr ? (rankInfo?['nameAr'] ?? 'مبتدئ') : (rankInfo?['name'] ?? 'Rookie');
     final sublevel = rankInfo?['sublevel']?.toString() ?? 'I';
     final pct = (rankInfo?['progressPct'] as num?)?.toDouble() ?? 0.0;
 
@@ -94,16 +94,12 @@ class _ArenaHomeScreenState extends ConsumerState<ArenaHomeScreen> {
                       children: [
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: EflColors.gold,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                '$rankName $sublevel',
-                                style: const TextStyle(color: EflColors.navyDark, fontWeight: FontWeight.w900, fontSize: 12),
-                              ),
+                            EFLRankBadge(
+                              level: (rankInfo?['level'] as num?)?.toInt() ?? 1,
+                              size: 54,
+                              sublevel: sublevel,
+                              isArabic: isAr,
+                              showLabel: true,
                             ),
                             const Spacer(),
                             Text(
@@ -200,8 +196,23 @@ class _ArenaHomeScreenState extends ConsumerState<ArenaHomeScreen> {
                       child: ListTile(
                         onTap: l['userId'] != null ? () => context.push('/manager/${l['userId']}') : null,
                         leading: EFLAvatar(avatarUrl: avatarUrl, name: name, size: 40),
-                        title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-                        subtitle: Text('${l['rankInfo']?['name'] ?? 'Rookie'} ${l['rankInfo']?['sublevel'] ?? 'I'}'),
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                name,
+                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            EFLRankBadge(
+                              level: (l['rankInfo']?['level'] as num?)?.toInt() ?? 1,
+                              size: 24,
+                            ),
+                          ],
+                        ),
+                        subtitle: Text('${isAr ? (l['rankInfo']?['nameAr'] ?? 'مبتدئ') : (l['rankInfo']?['name'] ?? 'Rookie')} ${l['rankInfo']?['sublevel'] ?? 'I'}'),
                         trailing: Text('${l['lifetimeXp']} XP', style: const TextStyle(color: EflColors.red, fontWeight: FontWeight.w900)),
                       ),
                     );

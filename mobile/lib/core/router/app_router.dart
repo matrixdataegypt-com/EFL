@@ -101,10 +101,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => PlayerProfileScreen(playerId: state.pathParameters['id']!),
       ),
       GoRoute(
-        path: '/gameweek',
-        builder: (_, __) => const GameweekCenterScreen(),
-      ),
-      GoRoute(
         path: '/points',
         builder: (_, __) => const PointsCenterScreen(),
       ),

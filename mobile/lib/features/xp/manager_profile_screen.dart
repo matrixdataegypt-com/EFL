@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/network/api_config.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/efl_colors.dart';
 import '../../providers/app_providers.dart';
 import '../../shared/widgets/efl_app_bar.dart';
+import '../../shared/widgets/efl_avatar.dart';
+import '../../shared/widgets/efl_rank_badge.dart';
 import '../../shared/widgets/efl_widgets.dart';
 
 class ManagerProfileScreen extends ConsumerStatefulWidget {
@@ -50,9 +52,8 @@ class _ManagerProfileScreenState extends ConsumerState<ManagerProfileScreen> {
     final squad = (team?['players'] as List?) ?? [];
 
     final fullName = userProf?['fullName']?.toString() ?? 'Manager';
-    final avatarUrl = ApiConfig.resolveMediaUrl(userProf?['avatarUrl']?.toString());
-    final initials = fullName.split(' ').where((e) => e.isNotEmpty).take(2).map((e) => e[0].toUpperCase()).join();
-    final levelNum = levelInfo?['currentLevel'] ?? 1;
+    final avatarUrl = userProf?['avatarUrl']?.toString();
+    final levelNum = (levelInfo?['currentLevel'] as num?)?.toInt() ?? 1;
     final levelName = isAr ? (levelInfo?['levelNameAr'] ?? 'مبتدئ') : (levelInfo?['levelName'] ?? 'Beginner');
 
     return Scaffold(
@@ -78,16 +79,11 @@ class _ManagerProfileScreenState extends ConsumerState<ManagerProfileScreen> {
                       ),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 32,
-                            backgroundColor: EflColors.red,
-                            backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-                            child: avatarUrl == null
-                                ? Text(
-                                    initials.isEmpty ? 'EF' : initials,
-                                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
-                                  )
-                                : null,
+                          EFLAvatar(
+                            avatarUrl: avatarUrl,
+                            name: fullName,
+                            size: 64,
+                            borderStyle: userProf?['borderStyle']?.toString() ?? 'gold',
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -95,9 +91,19 @@ class _ManagerProfileScreenState extends ConsumerState<ManagerProfileScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(fullName, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-                                Text(
-                                  'L$levelNum · $levelName (${xpProf?['lifetimeXp'] ?? 0} XP)',
-                                  style: const TextStyle(color: EflColors.gold, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                const SizedBox(height: 2),
+                                Row(
+                                  children: [
+                                    EFLRankBadge(level: levelNum, size: 22),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        '$levelName · ${xpProf?['lifetimeXp'] ?? 0} XP',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: EflColors.gold, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
@@ -152,6 +158,7 @@ class _ManagerProfileScreenState extends ConsumerState<ManagerProfileScreen> {
                           margin: const EdgeInsets.only(bottom: 6),
                           child: ListTile(
                             dense: true,
+                            onTap: p['id'] != null ? () => context.push('/player/${p['id']}') : null,
                             leading: ClubBadge(
                               code: club?['shortCode']?.toString() ?? 'EFL',
                               colorHex: club?['primaryColor']?.toString(),

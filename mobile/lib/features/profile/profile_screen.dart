@@ -19,12 +19,6 @@ class ProfileScreen extends ConsumerWidget {
     final profile = user?['profile'] as Map<String, dynamic>?;
     final team = user?['fantasyTeam'] as Map<String, dynamic>?;
     final name = profile?['fullName']?.toString() ?? 'EFL Manager';
-    final initials = name
-        .split(' ')
-        .where((e) => e.isNotEmpty)
-        .take(2)
-        .map((e) => e[0].toUpperCase())
-        .join();
 
     return Scaffold(
       appBar: EflAppBar(

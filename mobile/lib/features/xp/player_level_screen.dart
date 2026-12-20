@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/efl_colors.dart';
 import '../../providers/app_providers.dart';
 import '../../shared/widgets/efl_app_bar.dart';
+import '../../shared/widgets/efl_rank_badge.dart';
 import '../../shared/widgets/efl_widgets.dart';
 
 class PlayerLevelScreen extends ConsumerStatefulWidget {
@@ -77,17 +78,9 @@ class _PlayerLevelScreenState extends ConsumerState<PlayerLevelScreen> {
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
-                              radius: 28,
-                              backgroundColor: EflColors.gold,
-                              child: Text(
-                                'L$levelNum',
-                                style: const TextStyle(
-                                  color: EflColors.navyDark,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 18,
-                                ),
-                              ),
+                            EFLRankBadge(
+                              level: (levelNum as num).toInt(),
+                              size: 62,
                             ),
                             const SizedBox(width: 14),
                             Expanded(

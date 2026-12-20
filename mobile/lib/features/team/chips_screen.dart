@@ -45,12 +45,12 @@ class _ChipsScreenState extends ConsumerState<ChipsScreen> {
   Future<void> _activate(String code, String name) async {
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: Text('Activate $name?'),
         content: const Text('Only one power chip can be activated per gameweek.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Activate')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Activate')),
         ],
       ),
     );

@@ -171,7 +171,7 @@ class _MyTeamScreenState extends ConsumerState<MyTeamScreen> {
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
-      builder: (_) => SafeArea(
+      builder: (sheetContext) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           child: Column(
@@ -196,7 +196,7 @@ class _MyTeamScreenState extends ConsumerState<MyTeamScreen> {
                   title: const Text('Make Captain (2x)'),
                   onTap: () {
                     setState(() => _captainId = playerId);
-                    Navigator.pop(context);
+                    Navigator.pop(sheetContext);
                   },
                 ),
                 ListTile(
@@ -207,7 +207,7 @@ class _MyTeamScreenState extends ConsumerState<MyTeamScreen> {
                   title: const Text('Make Vice-Captain'),
                   onTap: () {
                     setState(() => _viceCaptainId = playerId);
-                    Navigator.pop(context);
+                    Navigator.pop(sheetContext);
                   },
                 ),
               ],
@@ -216,14 +216,14 @@ class _MyTeamScreenState extends ConsumerState<MyTeamScreen> {
                 title: Text(isStarting ? 'Move to Bench' : 'Move to Starting XI'),
                 onTap: () {
                   setState(() => slot['isStarting'] = !isStarting);
-                  Navigator.pop(context);
+                  Navigator.pop(sheetContext);
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.person_search, color: EflColors.navy),
                 title: const Text('View Player Profile'),
                 onTap: () {
-                  Navigator.pop(context);
+                  Navigator.pop(sheetContext);
                   context.push('/player/$playerId');
                 },
               ),
