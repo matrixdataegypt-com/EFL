@@ -110,8 +110,12 @@ class _LeaguesScreenState extends ConsumerState<LeaguesScreen> {
           children: [
             Row(
               children: [
-                const Expanded(
-                  child: Text('Leagues & Rankings', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('LEAGUE HUB', style: TextStyle(color: EflColors.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                    const SizedBox(height: 3),
+                    const Text('Leagues & Rankings', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                  ]),
                 ),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
@@ -187,9 +191,11 @@ class _LeaguesScreenState extends ConsumerState<LeaguesScreen> {
                             return Card(
                               margin: const EdgeInsets.only(bottom: 12),
                               child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                                leading: Container(width: 42, height: 42, decoration: BoxDecoration(color: EflColors.navy, borderRadius: BorderRadius.circular(12), border: Border.all(color: EflColors.gold.withValues(alpha: 0.55))), child: const Icon(Icons.emoji_events_outlined, color: EflColors.gold)),
                                 onTap: () => context.push('/leagues/${l['id']}'),
                                 title: Text(l['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                                subtitle: Text('$membersCount Managers · Code: ${l['code']}'),
+                                subtitle: Text('$membersCount Managers · Code: ${l['code']}', style: TextStyle(color: Theme.of(context).textTheme.bodySmall?.color?.withValues(alpha: 0.68))),
                                 trailing: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                   decoration: BoxDecoration(
