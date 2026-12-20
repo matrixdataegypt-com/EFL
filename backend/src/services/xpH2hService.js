@@ -577,5 +577,6 @@ module.exports = {
   officializeH2hMatch,
   reverseH2hMatch,
   adminAdjustXp,
+  awardArenaMatchXp,
   startNewSeason,
 };
