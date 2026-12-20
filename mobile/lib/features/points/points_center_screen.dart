@@ -127,7 +127,7 @@ class _PointsCenterScreenState extends ConsumerState<PointsCenterScreen> {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        const Text('Player Breakdown', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                        const Text('PLAYER PERFORMANCE', style: TextStyle(fontSize: 10, color: EflColors.gold, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
                         const Spacer(),
                         TextButton(
                           onPressed: () => context.push('/gameweek'),
@@ -183,7 +183,7 @@ class _PointsCenterScreenState extends ConsumerState<PointsCenterScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Points History (Last 5 GWs)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                              const Text('GAMEWEEK FORM · LAST 5', style: TextStyle(fontSize: 11, color: EflColors.gold, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
                               const SizedBox(height: 14),
                               SizedBox(
                                 height: 140,
@@ -206,7 +206,7 @@ class _PointsCenterScreenState extends ConsumerState<PointsCenterScreen> {
                                             toY: pts,
                                             width: 28,
                                             borderRadius: BorderRadius.circular(6),
-                                            color: i == history.length - 1 ? EflColors.green : EflColors.lightBorder,
+                                            color: i == history.length - 1 ? EflColors.gold : (Theme.of(context).brightness == Brightness.dark ? EflColors.darkBorder : EflColors.lightBorder),
                                           ),
                                         ],
                                       );
