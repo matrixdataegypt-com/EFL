@@ -50,8 +50,11 @@ function deriveParticipation(lineups, events, status) {
     if (minute === null) continue;
     const incoming = playerId(event.player_in);
     const outgoing = playerId(event.player_out);
+    const eventType = String(event.event_type || '').toLowerCase();
+    const dismissed = ['red_card', 'yellow_red_card'].includes(eventType) ? playerId(event.player) : null;
     if (incoming) substitutions.set(incoming, { side, in: minute });
     if (outgoing) substitutions.set(outgoing, { side, out: minute });
+    if (dismissed) substitutions.set(dismissed, { side, out: minute });
   }
 
   for (const [id, player] of result) {
