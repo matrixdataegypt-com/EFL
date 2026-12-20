@@ -12,111 +12,57 @@ class EflShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(appSettingsProvider).strings;
     final width = MediaQuery.sizeOf(context).width;
-    final isTablet = width >= 600;
+    final isTablet = width >= 700;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final destinations = <NavigationDestination>[
+      NavigationDestination(icon: const Icon(Icons.home_outlined), selectedIcon: const Icon(Icons.home_rounded), label: s.navHome),
+      NavigationDestination(icon: const Icon(Icons.stadium_outlined), selectedIcon: const Icon(Icons.stadium_rounded), label: s.tr('Fantasy', 'الفانتازي')),
+      NavigationDestination(icon: const Icon(Icons.bolt_outlined), selectedIcon: const Icon(Icons.bolt_rounded), label: s.tr('Arena', 'الأرينا')),
+      NavigationDestination(icon: const Icon(Icons.sports_soccer_outlined), selectedIcon: const Icon(Icons.sports_soccer), label: s.tr('Matches', 'المباريات')),
+      NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: s.navProfile),
+    ];
 
     if (isTablet) {
       return Scaffold(
         body: SafeArea(
-          child: Row(
-            children: [
-              NavigationRail(
-                selectedIndex: navigationShell.currentIndex,
-                onDestinationSelected: (index) => navigationShell.goBranch(
-                  index,
-                  initialLocation: index == navigationShell.currentIndex,
-                ),
-                labelType: NavigationRailLabelType.all,
-                backgroundColor: isDark ? EflColors.darkSurface : EflColors.lightSurface,
-                selectedIconTheme: IconThemeData(color: isDark ? EflColors.gold : EflColors.red),
-                selectedLabelTextStyle: TextStyle(
-                  color: isDark ? EflColors.gold : EflColors.red,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 12,
-                ),
-                destinations: [
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.home_outlined),
-                    selectedIcon: const Icon(Icons.home),
-                    label: Text(s.navHome),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.stadium_outlined),
-                    selectedIcon: const Icon(Icons.stadium),
-                    label: Text(s.tr('Fantasy', 'الفانتازي')),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.bolt_outlined, color: EflColors.gold),
-                    selectedIcon: const Icon(Icons.bolt, color: EflColors.gold),
-                    label: Text(s.tr('Arena', 'الأرينا')),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.sports_soccer_outlined),
-                    selectedIcon: const Icon(Icons.sports_soccer),
-                    label: Text(s.tr('Matches', 'المباريات')),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.person_outline),
-                    selectedIcon: const Icon(Icons.person),
-                    label: Text(s.navProfile),
-                  ),
-                ],
-              ),
-              const VerticalDivider(width: 1),
-              Expanded(child: navigationShell),
-            ],
-          ),
+          child: Row(children: [
+            NavigationRail(
+              selectedIndex: navigationShell.currentIndex,
+              onDestinationSelected: (index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
+              labelType: NavigationRailLabelType.all,
+              groupAlignment: -0.72,
+              useIndicator: true,
+              indicatorColor: (isDark ? EflColors.gold : EflColors.red).withValues(alpha: 0.14),
+              destinations: destinations.map((d) => NavigationRailDestination(
+                icon: d.icon, selectedIcon: d.selectedIcon, label: Text(d.label),
+              )).toList(),
+            ),
+            VerticalDivider(width: 1, color: Theme.of(context).colorScheme.outline),
+            Expanded(child: navigationShell),
+          ]),
         ),
       );
     }
 
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).colorScheme.outline,
-              width: 0.8,
-            ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? EflColors.navyDark : EflColors.lightSurface,
+            border: Border(top: BorderSide(color: Theme.of(context).colorScheme.outline)),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.05), blurRadius: 16, offset: const Offset(0, -4))],
           ),
-        ),
-        child: BottomNavigationBar(
-          currentIndex: navigationShell.currentIndex,
-          type: BottomNavigationBarType.fixed,
-          selectedFontSize: width < 360 ? 10.5 : 12,
-          unselectedFontSize: width < 360 ? 10 : 11,
-          onTap: (index) => navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
+          child: NavigationBar(
+            height: 66,
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            selectedIndex: navigationShell.currentIndex,
+            onDestinationSelected: (index) => navigationShell.goBranch(index, initialLocation: index == navigationShell.currentIndex),
+            indicatorColor: (isDark ? EflColors.gold : EflColors.red).withValues(alpha: 0.14),
+            destinations: destinations,
           ),
-          items: [
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.home_outlined),
-              activeIcon: const Icon(Icons.home),
-              label: s.navHome,
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.stadium_outlined),
-              activeIcon: const Icon(Icons.stadium),
-              label: s.tr('Fantasy', 'الفانتازي'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.bolt, color: EflColors.gold),
-              activeIcon: const Icon(Icons.bolt, color: EflColors.red),
-              label: s.tr('Arena', 'الأرينا'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.sports_soccer_outlined),
-              activeIcon: const Icon(Icons.sports_soccer),
-              label: s.tr('Matches', 'المباريات'),
-            ),
-            BottomNavigationBarItem(
-              icon: const Icon(Icons.person_outline),
-              activeIcon: const Icon(Icons.person),
-              label: s.navProfile,
-            ),
-          ],
         ),
       ),
     );
