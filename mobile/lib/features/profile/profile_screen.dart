@@ -100,12 +100,12 @@ class ProfileScreen extends ConsumerWidget {
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: EflColors.lightSurfaceAlt,
+                      color: Theme.of(context).brightness == Brightness.dark ? EflColors.darkSurfaceAlt : EflColors.lightSurfaceAlt,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
                       settings.isArabic ? 'العربية (RTL)' : 'English (LTR)',
-                      style: const TextStyle(color: EflColors.navy, fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? EflColors.darkText : EflColors.navy, fontSize: 12, fontWeight: FontWeight.w700),
                     ),
                   ),
                   onTap: () => ref.read(appSettingsProvider.notifier).toggleLanguage(),
@@ -242,12 +242,12 @@ class ProfileScreen extends ConsumerWidget {
   Widget _badge(IconData icon, String label, Color bg, Color fg) => Expanded(
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: Theme.of(context).brightness == Brightness.dark ? EflColors.darkSurfaceAlt : bg, borderRadius: BorderRadius.circular(12)),
           child: Column(
             children: [
               Icon(icon, color: fg, size: 22),
               const SizedBox(height: 4),
-              Text(label, style: const TextStyle(color: EflColors.navy, fontSize: 11, fontWeight: FontWeight.w800)),
+              Text(label, style: TextStyle(color: Theme.of(context).brightness == Brightness.dark ? EflColors.darkText : EflColors.navy, fontSize: 11, fontWeight: FontWeight.w800)),
             ],
           ),
         ),
