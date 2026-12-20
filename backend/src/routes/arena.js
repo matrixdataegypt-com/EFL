@@ -189,7 +189,7 @@ async function tryJoinQueue(userId, mode) {
             participants: { include: { answers: true } },
           },
         });
-      }, { isolationLevel: 'Serializable' });
+      });
 
       if (joined) {
         const participant = joined.participants.find((p) => p.userId === userId);
