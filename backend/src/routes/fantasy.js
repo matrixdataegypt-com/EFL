@@ -359,158 +359,176 @@ router.post('/team/auto-pick', authenticate, async (req, res, next) => {
 router.post('/transfers', authenticate, async (req, res, next) => {
   try {
     const data = confirmTransfersSchema.parse(req.body);
-    const outgoingIds = data.transfers.map((transfer) => transfer.playerOutId);
-    const incomingIds = data.transfers.map((transfer) => transfer.playerInId);
-    if (new Set(outgoingIds).size !== outgoingIds.length || new Set(incomingIds).size !== incomingIds.length) {
-      throw new AppError('A player can only appear once in a transfer request.', 400, 'DUPLICATE_TRANSFER_PLAYER');
-    }
-    if (incomingIds.some((id) => outgoingIds.includes(id))) {
-      throw new AppError('A player cannot be transferred both in and out in the same request.', 400, 'CONFLICTING_TRANSFER');
-    }
-    const currentGw = await getCurrentGameweek();
-    if (!currentGw) throw new AppError('No active gameweek found.', 400, 'NO_GAMEWEEK');
+    const { validateTransferRequest, assertTransferWindowOpen, runWithSerializableRetry } = require('../services/transferGuards');
+    validateTransferRequest(data.transfers);
 
-    const team = await prisma.fantasyTeam.findUnique({
-      where: { userId: req.user.id },
-      include: { players: { include: { player: true } } },
-    });
-    if (!team) throw new AppError('Create a fantasy team first.', 404, 'TEAM_NOT_FOUND');
+    // All mutable state is read after acquiring a per-team row lock. Serializable
+    // isolation plus bounded retries protects against concurrent transfer requests.
+    const result = await runWithSerializableRetry(() =>
+      prisma.$transaction(async (tx) => {
+        const lockedTeams = await tx.$queryRaw`SELECT id FROM fantasy_teams WHERE user_id = ${req.user.id} FOR UPDATE`;
+        if (!lockedTeams.length) {
+          throw new AppError('Create a fantasy team first.', 404, 'TEAM_NOT_FOUND');
+        }
 
-    const activeChip = await prisma.userChip.findFirst({
-      where: { userId: req.user.id, gameweekId: currentGw.id, isUsed: true },
-      include: { chip: true },
-    });
-    const isWildcard = activeChip?.chip?.code === 'WILDCARD';
-    const isFreeHit = activeChip?.chip?.code === 'FREE_HIT';
+        const currentGw =
+          (await tx.gameweek.findFirst({ where: { isCurrent: true } })) ||
+          (await tx.gameweek.findFirst({ orderBy: { number: 'desc' } }));
+        assertTransferWindowOpen(currentGw);
 
-    const squadMap = new Map(team.players.map((s) => [s.playerId, s]));
-    const currentSquadIds = new Set(squadMap.keys());
-    if (incomingIds.some((id) => currentSquadIds.has(id))) {
-      throw new AppError('Incoming player is already in your squad.', 400, 'PLAYER_ALREADY_IN_SQUAD');
-    }
-    const inIds = data.transfers.map((t) => t.playerInId);
-    const playersIn = await prisma.player.findMany({ where: { id: { in: inIds }, isActive: true } });
-    const inMap = new Map(playersIn.map((p) => [p.id, p]));
+        const team = await tx.fantasyTeam.findUnique({
+          where: { userId: req.user.id },
+          include: { players: { include: { player: true } } },
+        });
+        if (!team) throw new AppError('Create a fantasy team first.', 404, 'TEAM_NOT_FOUND');
 
-    let bank = team.bank;
-    const simulatedSquad = team.players.map((s) => ({
-      id: s.player.id,
-      position: s.player.position,
-      clubId: s.player.clubId,
-      price: s.player.price,
-    }));
+        const activeChip = await tx.userChip.findFirst({
+          where: { userId: req.user.id, gameweekId: currentGw.id, isUsed: true },
+          include: { chip: true },
+        });
+        const isWildcard = activeChip?.chip?.code === 'WILDCARD';
+        const isFreeHit = activeChip?.chip?.code === 'FREE_HIT';
 
-    const recordsToCreate = [];
-    for (const tr of data.transfers) {
-      const outSlot = squadMap.get(tr.playerOutId);
-      if (!outSlot) throw new AppError('Outgoing player is not in your squad.', 400, 'PLAYER_NOT_IN_SQUAD');
-      const playerIn = inMap.get(tr.playerInId);
-      if (!playerIn) throw new AppError('Incoming player not found.', 404, 'PLAYER_NOT_FOUND');
-      if (outSlot.player.position !== playerIn.position) {
-        throw new AppError(
-          `Position mismatch: cannot replace ${outSlot.player.position} with ${playerIn.position}.`,
-          400,
-          'POSITION_MISMATCH'
-        );
-      }
+        const squadMap = new Map(team.players.map((slot) => [slot.playerId, slot]));
+        const currentSquadIds = new Set(squadMap.keys());
+        const incomingIds = data.transfers.map((transfer) => transfer.playerInId);
+        if (incomingIds.some((id) => currentSquadIds.has(id))) {
+          throw new AppError('Incoming player is already in your squad.', 400, 'PLAYER_ALREADY_IN_SQUAD');
+        }
 
-      const idx = simulatedSquad.findIndex((p) => p.id === tr.playerOutId);
-      if (idx < 0) throw new AppError('Outgoing player was already used in this transfer request.', 400, 'DUPLICATE_TRANSFER_PLAYER');
-      simulatedSquad[idx] = {
-        id: playerIn.id,
-        position: playerIn.position,
-        clubId: playerIn.clubId,
-        price: playerIn.price,
-      };
-      bank = Math.round((bank + outSlot.player.price - playerIn.price) * 10) / 10;
+        const playersIn = await tx.player.findMany({
+          where: { id: { in: incomingIds }, isActive: true },
+        });
+        const inMap = new Map(playersIn.map((player) => [player.id, player]));
 
-      recordsToCreate.push({
-        outSlot,
-        playerIn,
-        priceOut: outSlot.player.price,
-        priceIn: playerIn.price,
-      });
-    }
+        let bank = team.bank;
+        const simulatedSquad = team.players.map((slot) => ({
+          id: slot.player.id,
+          position: slot.player.position,
+          clubId: slot.player.clubId,
+          price: slot.player.price,
+        }));
+        const recordsToCreate = [];
 
-    if (bank < -0.001) {
-      throw new AppError(`Insufficient budget. Short by EGP ${Math.abs(bank).toFixed(1)}M.`, 400, 'INSUFFICIENT_BUDGET');
-    }
+        for (const transfer of data.transfers) {
+          const outSlot = squadMap.get(transfer.playerOutId);
+          if (!outSlot) {
+            throw new AppError('Outgoing player is not in your squad.', 400, 'PLAYER_NOT_IN_SQUAD');
+          }
+          const playerIn = inMap.get(transfer.playerInId);
+          if (!playerIn) throw new AppError('Incoming player not found.', 404, 'PLAYER_NOT_FOUND');
+          if (outSlot.player.position !== playerIn.position) {
+            throw new AppError(
+              `Position mismatch: cannot replace ${outSlot.player.position} with ${playerIn.position}.`,
+              400,
+              'POSITION_MISMATCH'
+            );
+          }
 
-    const validation = validateSquad(simulatedSquad, {
-      budget: 999.0, // bank already checked individually
-      maxPerClub: env.fantasy.maxPlayersPerClub,
-      squadSize: env.fantasy.squadSize,
-    });
-    if (!validation.valid) {
-      throw new AppError('Transfer violates squad rules.', 400, 'INVALID_TRANSFER', validation.errors);
-    }
+          const index = simulatedSquad.findIndex((player) => player.id === transfer.playerOutId);
+          if (index < 0) {
+            throw new AppError('Outgoing player was already used in this transfer request.', 400, 'DUPLICATE_TRANSFER_PLAYER');
+          }
 
-    const cost = calculateTransferCost({
-      transferCount: data.transfers.length,
-      freeTransfers: team.freeTransfers,
-      isWildcard,
-      isFreeHit,
-      hitPerExtra: env.fantasy.extraTransferHit,
-    });
+          simulatedSquad[index] = {
+            id: playerIn.id,
+            position: playerIn.position,
+            clubId: playerIn.clubId,
+            price: playerIn.price,
+          };
+          bank = Math.round((bank + outSlot.player.price - playerIn.price) * 10) / 10;
+          recordsToCreate.push({
+            outSlot,
+            playerIn,
+            priceOut: outSlot.player.price,
+            priceIn: playerIn.price,
+          });
+        }
 
-    await prisma.$transaction(async (tx) => {
-      for (let i = 0; i < recordsToCreate.length; i++) {
-        const rec = recordsToCreate[i];
-        const pointCost = isWildcard || isFreeHit ? 0 : i < cost.freeUsed ? 0 : env.fantasy.extraTransferHit;
+        if (bank < -0.001) {
+          throw new AppError(`Insufficient budget. Short by EGP ${Math.abs(bank).toFixed(1)}M.`, 400, 'INSUFFICIENT_BUDGET');
+        }
 
-        await tx.fantasyTeamPlayer.update({
-          where: { id: rec.outSlot.id },
+        const validation = validateSquad(simulatedSquad, {
+          budget: 999.0,
+          maxPerClub: env.fantasy.maxPlayersPerClub,
+          squadSize: env.fantasy.squadSize,
+        });
+        if (!validation.valid) {
+          throw new AppError('Transfer violates squad rules.', 400, 'INVALID_TRANSFER', validation.errors);
+        }
+
+        const cost = calculateTransferCost({
+          transferCount: data.transfers.length,
+          freeTransfers: team.freeTransfers,
+          isWildcard,
+          isFreeHit,
+          hitPerExtra: env.fantasy.extraTransferHit,
+        });
+
+        for (let index = 0; index < recordsToCreate.length; index++) {
+          const record = recordsToCreate[index];
+          const pointCost = isWildcard || isFreeHit
+            ? 0
+            : index < cost.freeUsed
+              ? 0
+              : env.fantasy.extraTransferHit;
+
+          await tx.fantasyTeamPlayer.update({
+            where: { id: record.outSlot.id },
+            data: { playerId: record.playerIn.id, purchasePrice: record.priceIn },
+          });
+
+          await tx.transfer.create({
+            data: {
+              fantasyTeamId: team.id,
+              gameweekId: currentGw.id,
+              playerOutId: record.outSlot.playerId,
+              playerInId: record.playerIn.id,
+              priceOut: record.priceOut,
+              priceIn: record.priceIn,
+              pointCost,
+              isWildcard: isWildcard || isFreeHit,
+            },
+          });
+
+          if (team.captainId === record.outSlot.playerId) {
+            await tx.fantasyTeam.update({
+              where: { id: team.id },
+              data: { captainId: record.playerIn.id },
+            });
+          }
+          if (team.viceCaptainId === record.outSlot.playerId) {
+            await tx.fantasyTeam.update({
+              where: { id: team.id },
+              data: { viceCaptainId: record.playerIn.id },
+            });
+          }
+        }
+
+        await tx.fantasyTeam.update({
+          where: { id: team.id },
           data: {
-            playerId: rec.playerIn.id,
-            purchasePrice: rec.priceIn,
+            bank: Math.max(0, bank),
+            squadValue: validation.totalCost,
+            freeTransfers: cost.remainingFree,
+            transfersMade: { increment: data.transfers.length },
+            totalHits: { increment: cost.pointCost },
+            totalPoints: { increment: cost.pointCost },
           },
         });
 
-        await tx.transfer.create({
-          data: {
-            fantasyTeamId: team.id,
-            gameweekId: currentGw.id,
-            playerOutId: rec.outSlot.playerId,
-            playerInId: rec.playerIn.id,
-            priceOut: rec.priceOut,
-            priceIn: rec.priceIn,
-            pointCost,
-            isWildcard: isWildcard || isFreeHit,
-          },
-        });
-
-        // Update captain/vice-captain if transferred out
-        if (team.captainId === rec.outSlot.playerId) {
-          await tx.fantasyTeam.update({ where: { id: team.id }, data: { captainId: rec.playerIn.id } });
-        }
-        if (team.viceCaptainId === rec.outSlot.playerId) {
-          await tx.fantasyTeam.update({ where: { id: team.id }, data: { viceCaptainId: rec.playerIn.id } });
-        }
-      }
-
-      await tx.fantasyTeam.update({
-        where: { id: team.id },
-        data: {
+        return {
+          transfersCompleted: data.transfers.length,
+          pointCost: cost.pointCost,
+          remainingFree: cost.remainingFree,
           bank: Math.max(0, bank),
           squadValue: validation.totalCost,
-          freeTransfers: cost.remainingFree,
-          transfersMade: { increment: data.transfers.length },
-          totalHits: { increment: cost.pointCost },
-          totalPoints: { increment: cost.pointCost },
-        },
-      });
-    });
+        };
+      }, { isolationLevel: 'Serializable', timeout: 15000 })
+    );
 
-    res.json({
-      success: true,
-      data: {
-        transfersCompleted: data.transfers.length,
-        pointCost: cost.pointCost,
-        remainingFree: cost.remainingFree,
-        bank: Math.max(0, bank),
-        squadValue: validation.totalCost,
-      },
-    });
+    res.json({ success: true, data: result });
   } catch (err) {
     next(err);
   }
