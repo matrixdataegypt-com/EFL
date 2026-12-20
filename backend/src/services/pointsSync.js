@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { deriveParticipation } = require('./matchParticipation');
 const {
   DEFAULT_SCORING_RULES,
   calculatePlayerPoints,
@@ -51,7 +52,7 @@ async function syncPointsFromFixtures() {
 
   for (const fixture of fixtures) {
     const events = Array.isArray(fixture.eventsJson) ? fixture.eventsJson : [];
-    if (events.length === 0) continue;
+    const participation = deriveParticipation(fixture.lineupsJson, events, fixture.status);
 
     const perPlayer = new Map();
     const touch = (pl, side) => {
@@ -70,12 +71,24 @@ async function syncPointsFromFixtures() {
           ownGoals: 0,
           penaltiesSaved: 0,
           penaltiesMissed: 0,
+          minutes: participation.get(apiId)?.minutes ?? 0,
           subbedIn: false,
           subbedOut: false,
         });
       }
-      return perPlayer.get(dbPlayer.id);
+      const record = perPlayer.get(dbPlayer.id);
+      const appearance = participation.get(apiId);
+      if (appearance?.minutes !== null && appearance?.minutes !== undefined) record.minutes = appearance.minutes;
+      return record;
     };
+
+    // Include confirmed starters and substitutes even when they have no goal/card event.
+    for (const [apiId, appearance] of participation) {
+      const dbPlayer = playerByApiId.get(apiId);
+      if (!dbPlayer) continue;
+      const record = touch({ id: apiId }, appearance.side);
+      if (record && appearance.minutes !== null) record.minutes = appearance.minutes;
+    }
 
     for (const ev of events) {
       const side = ev.team === 'away' ? 'away' : 'home';
@@ -114,8 +127,8 @@ async function syncPointsFromFixtures() {
       const isHome = rec.side === 'home';
       const cleanSheet = isHome ? homeClean : awayClean;
       const goalsConceded = isHome ? (fixture.awayScore || 0) : (fixture.homeScore || 0);
-      // Provider events endpoint does not supply exact minutes; estimate 75 for starters/event players, 30 for subs
-      const minutes = rec.subbedIn ? 30 : 75;
+      // Never invent minutes: unknown participation receives 0 until provider-confirmed data exists.
+      const minutes = Number.isFinite(rec.minutes) ? rec.minutes : 0;
 
       const scored = calculatePlayerPoints(
         rec.player.position,
