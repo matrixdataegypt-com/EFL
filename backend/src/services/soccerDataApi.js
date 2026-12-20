@@ -276,6 +276,7 @@ class SoccerDataApiService {
           homeHtScore: homeHt,
           awayHtScore: awayHt,
           eventsJson: m.events || [],
+          lineupsJson: m.lineups || null,
         },
         update: {
           gameweekId: gw.id,
@@ -287,12 +288,25 @@ class SoccerDataApiService {
           homeHtScore: homeHt,
           awayHtScore: awayHt,
           eventsJson: m.events || [],
+          lineupsJson: m.lineups || null,
         },
       });
       report.fixturesSynced++;
 
       // Extract real players from match events
-      for (const ev of m.events || []) {
+      const lineupEvents = [];
+      const lineupType = String(m.lineups?.lineup_type || m.lineups?.type || '').toLowerCase();
+      if (['live', 'confirmed', 'official'].includes(lineupType)) {
+        for (const side of ['home', 'away']) {
+          const sideData = m.lineups?.[side];
+          const entries = Array.isArray(sideData) ? sideData : (sideData?.players || sideData?.lineup || sideData?.starting || []);
+          for (const entry of entries) {
+            const player = entry?.player || entry;
+            if (player?.id && player?.name) lineupEvents.push({ team: side, player });
+          }
+        }
+      }
+      for (const ev of [...(m.events || []), ...lineupEvents]) {
         const clubObj = ev.team === 'away' ? awayClub : homeClub;
         const recordPlayer = (pl) => {
           if (!pl?.id || !pl?.name) return null;
@@ -392,7 +406,7 @@ class SoccerDataApiService {
           playerId: player.id,
           season: 2026,
           appearances,
-          minutes: appearances * 75,
+          minutes: 0,
           goals: agg.goals,
           assists: agg.assists,
           yellowCards: agg.yellowCards,
@@ -400,7 +414,7 @@ class SoccerDataApiService {
         },
         update: {
           appearances,
-          minutes: appearances * 75,
+          minutes: 0,
           goals: agg.goals,
           assists: agg.assists,
           yellowCards: agg.yellowCards,
