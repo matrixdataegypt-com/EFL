@@ -148,7 +148,11 @@ router.get('/home', authenticate, async (req, res, next) => {
 async function createOrJoinQueuedMatch({ userId, mode, maxPlayers, selected }) {
   return prisma.$transaction(async (tx) => {
     // Serialize queue decisions per mode so simultaneous requests cannot create parallel empty rooms.
-    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${`arena-queue:${mode}`}))`;
+    // Keep the lock inside the transaction, but return a supported scalar instead of PostgreSQL's void type.
+    await tx.$queryRaw`WITH lock_result AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(hashtext(${`arena-queue:${mode}`}))
+    )
+    SELECT 1::int AS locked FROM lock_result`;
 
     const candidates = await tx.arenaMatch.findMany({
       where: {
