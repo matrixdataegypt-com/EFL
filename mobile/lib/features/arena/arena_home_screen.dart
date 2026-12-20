@@ -18,6 +18,7 @@ class ArenaHomeScreen extends ConsumerStatefulWidget {
 class _ArenaHomeScreenState extends ConsumerState<ArenaHomeScreen> {
   bool _loading = true;
   bool _starting = false;
+  String? _loadError;
   Map<String, dynamic>? _data;
 
   @override
@@ -27,26 +28,41 @@ class _ArenaHomeScreenState extends ConsumerState<ArenaHomeScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
     try {
       final res = await ref.read(apiClientProvider).get('/arena/home');
+      if (!mounted) return;
       setState(() {
         _data = res as Map<String, dynamic>?;
         _loading = false;
       });
-    } catch (_) {
-      setState(() => _loading = false);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = e.toString();
+      });
     }
   }
 
   Future<void> _startMatch(String mode) async {
+    if (_starting) return;
     setState(() => _starting = true);
     try {
       final endpoint = mode == 'RANKED' ? '/arena/matches/ranked' : '/arena/matches/quick';
       final match = await ref.read(apiClientProvider).post(endpoint) as Map<String, dynamic>;
+      final matchId = match['id']?.toString();
+      if (matchId == null || matchId.isEmpty) {
+        throw StateError('The server response did not include a match ID.');
+      }
       if (mounted) {
-        await context.push('/arena/match/${match['id']}');
-        _load();
+        await context.push('/arena/match/$matchId');
+        if (mounted) _load();
       }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
@@ -73,7 +89,32 @@ class _ArenaHomeScreenState extends ConsumerState<ArenaHomeScreen> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+          : _loadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.cloud_off, size: 44, color: EflColors.red),
+                        const SizedBox(height: 12),
+                        Text(
+                          isAr ? 'تعذر تحميل بيانات الأرينا' : 'Could not load Arena',
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(_loadError!, textAlign: TextAlign.center),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: _load,
+                          icon: const Icon(Icons.refresh),
+                          label: Text(isAr ? 'إعادة المحاولة' : 'Try again'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
                 padding: const EdgeInsets.all(16),
