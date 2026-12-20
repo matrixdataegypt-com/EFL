@@ -367,15 +367,21 @@ async function reverseH2hMatch(matchId, adminId, reason) {
   if (!reason || reason.trim().length < 3) {
     throw new AppError('A valid reason is required to reverse a match.', 400, 'REASON_REQUIRED');
   }
-  const { levels } = await getConfigAndLevels();
-  const match = await prisma.h2hMatch.findUnique({ where: { id: matchId } });
-  if (!match) throw new AppError('Match not found.', 404, 'MATCH_NOT_FOUND');
-  if (match.status !== 'OFFICIAL') {
-    throw new AppError('Only OFFICIAL matches can be reversed.', 400, 'NOT_OFFICIAL');
-  }
+
+  const { season, levels, rules } = await getConfigAndLevels();
 
   return prisma.$transaction(async (tx) => {
-    const txs = await tx.xpTransaction.findMany({
+    // Lock the match so concurrent admin requests cannot reverse it twice.
+    const locked = await tx.$queryRaw`SELECT id FROM h2h_matches WHERE id = ${matchId} FOR UPDATE`;
+    if (!locked.length) throw new AppError('Match not found.', 404, 'MATCH_NOT_FOUND');
+
+    const match = await tx.h2hMatch.findUnique({ where: { id: matchId } });
+    if (!match) throw new AppError('Match not found.', 404, 'MATCH_NOT_FOUND');
+    if (match.status !== 'OFFICIAL' || !match.xpProcessed) {
+      throw new AppError('Only processed OFFICIAL matches can be reversed.', 400, 'NOT_OFFICIAL');
+    }
+
+    const originalTransactions = await tx.xpTransaction.findMany({
       where: {
         OR: [
           { referenceType: 'H2H_MATCH', referenceId: matchId },
@@ -384,47 +390,129 @@ async function reverseH2hMatch(matchId, adminId, reason) {
       },
     });
 
-    for (const orig of txs) {
+    for (const original of originalTransactions) {
+      const alreadyReversed = await tx.xpTransaction.findUnique({
+        where: { idempotencyKey: `rev:${original.id}` },
+      });
+      if (alreadyReversed) continue;
+
       await tx.xpTransaction.create({
         data: {
-          userId: orig.userId,
-          amount: -orig.amount,
+          userId: original.userId,
+          amount: -original.amount,
           type: 'REVERSAL',
-          category: orig.category,
-          seasonNumber: orig.seasonNumber,
+          category: original.category,
+          seasonNumber: original.seasonNumber,
           referenceType: 'H2H_MATCH',
           referenceId: matchId,
-          idempotencyKey: `rev:${orig.id}`,
-          description: `Reversal of ${orig.type}: ${reason}`,
+          idempotencyKey: `rev:${original.id}`,
+          description: `Reversal of ${original.type}: ${reason}`,
           adminId,
           reason,
-          reversedTxId: orig.id,
+          reversedTxId: original.id,
         },
       });
 
-      const prof = await tx.userXpProfile.findUnique({ where: { userId: orig.userId } });
-      if (prof) {
-        const nextLife = Math.max(0, prof.lifetimeXp - orig.amount);
-        const nextSeas = Math.max(0, prof.seasonXp - orig.amount);
-        const lvl = calculateLevelProgress(nextLife, levels);
+      const profile = await tx.userXpProfile.findUnique({ where: { userId: original.userId } });
+      if (profile) {
+        const lifetimeDelta = original.category === 'LIFETIME_ONLY' || original.category === 'LIFETIME_AND_SEASON'
+          ? original.amount : 0;
+        const seasonDelta = original.category === 'LIFETIME_AND_SEASON' &&
+          original.seasonNumber === season.seasonNumber ? original.amount : 0;
+        const nextLifetime = Math.max(0, profile.lifetimeXp - lifetimeDelta);
+        const nextSeason = Math.max(0, profile.seasonXp - seasonDelta);
+        const level = calculateLevelProgress(nextLifetime, levels);
         await tx.userXpProfile.update({
-          where: { userId: orig.userId },
-          data: {
-            lifetimeXp: nextLife,
-            seasonXp: nextSeas,
-            currentLevel: lvl.currentLevel,
-          },
+          where: { userId: original.userId },
+          data: { lifetimeXp: nextLifetime, seasonXp: nextSeason, currentLevel: level.currentLevel },
         });
       }
     }
 
-    const updated = await tx.h2hMatch.update({
+    // Remove achievements awarded by this match; their XP is reversed above.
+    await tx.userAchievement.deleteMany({ where: { matchId } });
+
+    const outcome = evaluateMatchOutcome({
+      playerAId: match.playerAId,
+      playerBId: match.playerBId,
+      teamAFantasyPoints: match.teamAFantasyPoints,
+      teamBFantasyPoints: match.teamBFantasyPoints,
+      rules,
+    });
+
+    for (const player of [
+      { userId: match.playerAId, pointsFor: match.teamAFantasyPoints || 0, pointsAgainst: match.teamBFantasyPoints || 0, h2hPoints: outcome.h2hPointsA },
+      { userId: match.playerBId, pointsFor: match.teamBFantasyPoints || 0, pointsAgainst: match.teamAFantasyPoints || 0, h2hPoints: outcome.h2hPointsB },
+    ]) {
+      const standing = await tx.h2hStanding.findUnique({
+        where: { seasonId_userId: { seasonId: match.seasonId, userId: player.userId } },
+      });
+      if (standing) {
+        const nextPlayed = Math.max(0, standing.played - 1);
+        const nextFor = standing.fantasyPointsFor - player.pointsFor;
+        const nextAgainst = standing.fantasyPointsAgainst - player.pointsAgainst;
+        if (nextPlayed === 0) {
+          await tx.h2hStanding.delete({ where: { id: standing.id } });
+        } else {
+          await tx.h2hStanding.update({
+            where: { id: standing.id },
+            data: {
+              played: nextPlayed,
+              wins: Math.max(0, standing.wins - (match.winnerId === player.userId ? 1 : 0)),
+              draws: Math.max(0, standing.draws - (match.isDraw ? 1 : 0)),
+              losses: Math.max(0, standing.losses - (!match.isDraw && match.winnerId !== player.userId ? 1 : 0)),
+              h2hPoints: Math.max(0, standing.h2hPoints - player.h2hPoints),
+              fantasyPointsFor: nextFor,
+              fantasyPointsAgainst: nextAgainst,
+              pointsDiff: nextFor - nextAgainst,
+            },
+          });
+        }
+      }
+
+      // Rebuild H2H record and streaks from remaining official matches.
+      const remaining = await tx.h2hMatch.findMany({
+        where: {
+          seasonId: match.seasonId,
+          status: 'OFFICIAL',
+          NOT: { id: matchId },
+          OR: [{ playerAId: player.userId }, { playerBId: player.userId }],
+        },
+        orderBy: [{ officializedAt: 'asc' }, { createdAt: 'asc' }],
+        select: { playerAId: true, playerBId: true, winnerId: true, isDraw: true },
+      });
+      let wins = 0, draws = 0, losses = 0, streak = 0, bestStreak = 0;
+      for (const played of remaining) {
+        const won = played.winnerId === player.userId;
+        const drawn = Boolean(played.isDraw);
+        if (won) { wins++; streak++; bestStreak = Math.max(bestStreak, streak); }
+        else { if (drawn) draws++; else losses++; streak = 0; }
+      }
+      const profile = await tx.userXpProfile.findUnique({ where: { userId: player.userId } });
+      if (profile) {
+        await tx.userXpProfile.update({
+          where: { userId: player.userId },
+          data: { totalH2hWins: wins, totalH2hDraws: draws, totalH2hLosses: losses, currentStreak: streak, bestStreak },
+        });
+      }
+    }
+
+    const updatedMatch = await tx.h2hMatch.update({
       where: { id: matchId },
       data: { status: 'REVERSED', xpProcessed: false },
     });
 
-    return { reversedMatch: updated, transactionsReversed: txs.length };
-  });
+    const standings = await tx.h2hStanding.findMany({ where: { seasonId: match.seasonId } });
+    const ranked = sortH2hStandings(standings);
+    for (let index = 0; index < ranked.length; index++) {
+      await tx.h2hStanding.update({
+        where: { id: ranked[index].id },
+        data: { rank: index + 1 },
+      });
+    }
+
+    return { reversedMatch: updatedMatch, transactionsReversed: originalTransactions.length };
+  }, { isolationLevel: 'Serializable' });
 }
 
 async function adminAdjustXp({ userId, amount, category = 'LIFETIME_AND_SEASON', reason, adminId }) {
