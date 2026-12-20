@@ -473,20 +473,32 @@ async function reverseH2hMatch(matchId, adminId, reason) {
       // Rebuild H2H record and streaks from remaining official matches.
       const remaining = await tx.h2hMatch.findMany({
         where: {
-          seasonId: match.seasonId,
           status: 'OFFICIAL',
           NOT: { id: matchId },
           OR: [{ playerAId: player.userId }, { playerBId: player.userId }],
         },
         orderBy: [{ officializedAt: 'asc' }, { createdAt: 'asc' }],
-        select: { playerAId: true, playerBId: true, winnerId: true, isDraw: true },
+        select: { seasonId: true, playerAId: true, playerBId: true, winnerId: true, isDraw: true },
       });
       let wins = 0, draws = 0, losses = 0, streak = 0, bestStreak = 0;
       for (const played of remaining) {
         const won = played.winnerId === player.userId;
         const drawn = Boolean(played.isDraw);
-        if (won) { wins++; streak++; bestStreak = Math.max(bestStreak, streak); }
-        else { if (drawn) draws++; else losses++; streak = 0; }
+        if (won) wins++; else if (drawn) draws++; else losses++;
+        if (played.seasonId === season.id) {
+          if (won) streak++;
+          else streak = 0;
+        }
+        if (won) bestStreak++;
+        else bestStreak = 0;
+      }
+      // Keep the longest historical win streak, while current streak is scoped to the active season.
+      let longestStreak = 0, runningStreak = 0;
+      for (const played of remaining) {
+        if (played.winnerId === player.userId) {
+          runningStreak++;
+          longestStreak = Math.max(longestStreak, runningStreak);
+        } else runningStreak = 0;
       }
       const profile = await tx.userXpProfile.findUnique({ where: { userId: player.userId } });
       if (profile) {
