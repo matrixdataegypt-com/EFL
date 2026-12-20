@@ -840,6 +840,8 @@ model ArenaQuestion {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
+  matchQuestions ArenaMatchQuestion[]
+
   @@index([status, category, difficulty])
   @@map("arena_questions")
 }
@@ -859,6 +861,11 @@ model ArenaMatch {
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
+  participants ArenaParticipant[]
+  questions    ArenaMatchQuestion[]
+  answers      ArenaAnswer[]
+  rewardJobs   ArenaRewardJob[]
+
   @@index([status, createdAt])
   @@index([hostUserId, createdAt])
   @@map("arena_matches")
@@ -875,6 +882,10 @@ model ArenaParticipant {
   xpAwarded      Int      @default(0) @map("xp_awarded")
   joinedAt       DateTime @default(now()) @map("joined_at")
   finishedAt     DateTime? @map("finished_at")
+
+  match      ArenaMatch       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  answers    ArenaAnswer[]
+  rewardJobs ArenaRewardJob[]
 
   @@unique([matchId, userId])
   @@index([matchId, score(sort: Desc), totalAnswerMs])
@@ -898,6 +909,10 @@ model ArenaMatchQuestion {
   maxPoints      Int      @default(100) @map("max_points")
   createdAt      DateTime @default(now()) @map("created_at")
 
+  match    ArenaMatch   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  question ArenaQuestion @relation(fields: [questionId], references: [id])
+  answers  ArenaAnswer[]
+
   @@unique([matchId, position])
   @@unique([matchId, questionId])
   @@map("arena_match_questions")
@@ -913,6 +928,10 @@ model ArenaAnswer {
   pointsEarned   Int      @default(0) @map("points_earned")
   answerTimeMs   Int      @default(0) @map("answer_time_ms")
   answeredAt     DateTime @default(now()) @map("answered_at")
+
+  match       ArenaMatch         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  participant ArenaParticipant  @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  question    ArenaMatchQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
 
   @@unique([participantId, questionId])
   @@index([matchId, answeredAt])
@@ -932,6 +951,9 @@ model ArenaRewardJob {
   processedAt    DateTime? @map("processed_at")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
+
+  match       ArenaMatch        @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  participant ArenaParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
 
   @@unique([matchId, participantId])
   @@index([status, createdAt])
