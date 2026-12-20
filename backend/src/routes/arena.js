@@ -67,8 +67,12 @@ function serializeMatch(match, participant, includeAnswers = true) {
     maxPoints: q.maxPoints,
     answered: answerMap.has(q.id) ? {
       selectedIndex: answerMap.get(q.id).selectedIndex,
-      isCorrect: answerMap.get(q.id).isCorrect,
-      pointsEarned: answerMap.get(q.id).pointsEarned,
+      ...(participant.status === 'FINISHED' || match.status === 'COMPLETED'
+        ? {
+            isCorrect: answerMap.get(q.id).isCorrect,
+            pointsEarned: answerMap.get(q.id).pointsEarned,
+          }
+        : {}),
     } : null,
   }));
   return {
@@ -141,11 +145,76 @@ router.get('/home', authenticate, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+async function tryJoinQueue(userId, mode) {
+  const candidates = await prisma.arenaMatch.findMany({
+    where: {
+      mode,
+      status: 'WAITING',
+      hostUserId: { not: userId },
+      expiresAt: { gt: new Date() },
+    },
+    orderBy: { createdAt: 'asc' },
+    take: 10,
+    select: { id: true },
+  });
+
+  for (const candidate of candidates) {
+    try {
+      const joined = await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM arena_matches WHERE id = ${candidate.id} FOR UPDATE`;
+        const current = await tx.arenaMatch.findUnique({ where: { id: candidate.id } });
+        if (!current || current.status !== 'WAITING' || (current.expiresAt && current.expiresAt <= new Date())) return null;
+        const existing = await tx.arenaParticipant.findUnique({
+          where: { matchId_userId: { matchId: current.id, userId } },
+        });
+        if (existing) return null;
+        const count = await tx.arenaParticipant.count({
+          where: { matchId: current.id, status: { not: 'LEFT' } },
+        });
+        if (count >= current.maxPlayers) return null;
+
+        await tx.arenaParticipant.create({
+          data: { id: crypto.randomUUID(), matchId: current.id, userId, status: 'JOINED' },
+        });
+        if (count + 1 >= 2) {
+          await tx.arenaMatch.update({
+            where: { id: current.id },
+            data: { status: 'ACTIVE', startedAt: new Date() },
+          });
+        }
+        return tx.arenaMatch.findUnique({
+          where: { id: current.id },
+          include: {
+            questions: { orderBy: { position: 'asc' } },
+            participants: { include: { answers: true } },
+          },
+        });
+      }, { isolationLevel: 'Serializable' });
+
+      if (joined) {
+        const participant = joined.participants.find((p) => p.userId === userId);
+        return { match: joined, participant };
+      }
+    } catch (err) {
+      if (err.code !== 'P2034' && err.code !== 'P2002') throw err;
+    }
+  }
+  return null;
+}
+
 async function createMatch(req, res, next, mode) {
   try {
     const input = z.object({
       maxPlayers: z.number().int().min(2).max(MAX_PLAYERS).optional().default(MAX_PLAYERS),
     }).parse(req.body || {});
+
+    if (mode === 'QUICK' || mode === 'RANKED') {
+      const queued = await tryJoinQueue(req.user.id, mode);
+      if (queued) {
+        return res.json({ success: true, data: serializeMatch(queued.match, queued.participant), matchmaking: 'JOINED' });
+      }
+    }
+
     const bank = await prisma.arenaQuestion.findMany({
       where: { status: 'PUBLISHED' },
       select: {
@@ -314,7 +383,10 @@ router.post('/matches/:matchId/answers', authenticate, async (req, res, next) =>
     res.json({
       success: true,
       data: {
-        isCorrect, pointsEarned: points, xpAwarded,
+        ...(finalState.participant.status === 'FINISHED' || finalState.match.status === 'COMPLETED'
+          ? { isCorrect, pointsEarned: points }
+          : {}),
+        xpAwarded,
         match: serializeMatch(finalState.match, finalState.participant),
       },
     });
