@@ -90,7 +90,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                           decoration: BoxDecoration(
-                            color: isFeatured ? EflColors.gold : EflColors.redSoft,
+                            color: isFeatured ? EflColors.gold : (Theme.of(context).brightness == Brightness.dark ? EflColors.darkSurfaceAlt : EflColors.redSoft),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
@@ -105,7 +105,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                         const Spacer(),
                         Text(
                           r['gwRange']?.toString() ?? '',
-                          style: TextStyle(color: isFeatured ? Colors.white : EflColors.navy, fontSize: 12, fontWeight: FontWeight.w800),
+                          style: TextStyle(color: isFeatured ? Colors.white : Theme.of(context).textTheme.bodyMedium?.color, fontSize: 12, fontWeight: FontWeight.w800),
                         ),
                       ],
                     ),
@@ -117,7 +117,7 @@ class _RewardsScreenState extends ConsumerState<RewardsScreen> {
                     const SizedBox(height: 4),
                     Text(
                       r['description']?.toString() ?? '',
-                      style: TextStyle(color: isFeatured ? Colors.white70 : EflColors.lightMuted, fontSize: 12.5),
+                      style: TextStyle(color: isFeatured ? Colors.white70 : Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7), fontSize: 12.5),
                     ),
                     const SizedBox(height: 14),
                     Row(
