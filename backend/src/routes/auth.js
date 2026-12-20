@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { z } = require('zod');
@@ -83,7 +84,7 @@ router.post('/register', async (req, res, next) => {
     }
 
     const passwordHash = await bcrypt.hash(data.password, 10);
-    const otpCode = String(Math.floor(100000 + Math.random() * 900000));
+    const otpCode = String(crypto.randomInt(100000, 1000000));
     const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
     const lockedUntil = new Date(Date.now() + LOCATION_LOCK_DAYS * 24 * 60 * 60 * 1000);
 
