@@ -22,6 +22,10 @@ const arenaRoutes = require('./routes/arena');
 
 const app = express();
 
+// Railway terminates the public connection at one trusted proxy hop.
+// This lets express-rate-limit use the forwarded client IP instead of rejecting X-Forwarded-For.
+app.set('trust proxy', 1);
+
 // Security & Middleware (allow cross-origin images & inline scripts for Admin SPA)
 app.use(
   helmet({
