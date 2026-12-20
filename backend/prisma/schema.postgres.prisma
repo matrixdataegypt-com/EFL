@@ -106,6 +106,9 @@ model UserProfile {
   userId            String   @unique @map("user_id")
   fullName          String   @map("full_name")
   avatarUrl         String?  @map("avatar_url")
+  coverImageUrl     String?  @map("cover_image_url")
+  bio               String?
+  borderStyle       String   @default("gold") @map("border_style")
   favoriteClubId    String?  @map("favorite_club_id")
   preferredLanguage String   @default("en") @map("preferred_language") // en | ar
   darkMode          Boolean  @default(false) @map("dark_mode")

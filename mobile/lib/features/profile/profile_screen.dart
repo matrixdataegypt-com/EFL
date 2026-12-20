@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/efl_colors.dart';
 import '../../providers/app_providers.dart';
 import '../../shared/widgets/efl_app_bar.dart';
+import '../../shared/widgets/efl_avatar.dart';
 import '../../shared/widgets/efl_widgets.dart';
 
 class ProfileScreen extends ConsumerWidget {
@@ -42,13 +43,11 @@ class ProfileScreen extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 30,
-                  backgroundColor: EflColors.red,
-                  child: Text(
-                    initials.isEmpty ? 'EF' : initials,
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
-                  ),
+                EFLAvatar(
+                  avatarUrl: profile?['avatarUrl']?.toString(),
+                  name: name,
+                  size: 64,
+                  borderStyle: profile?['borderStyle']?.toString() ?? 'gold',
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -67,6 +66,10 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.edit, color: EflColors.gold),
+                  onPressed: () => context.push('/profile/edit'),
                 ),
               ],
             ),

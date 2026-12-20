@@ -43,16 +43,17 @@ class EflShell extends ConsumerWidget {
                   NavigationRailDestination(
                     icon: const Icon(Icons.stadium_outlined),
                     selectedIcon: const Icon(Icons.stadium),
-                    label: Text(s.navMyTeam),
+                    label: Text(s.tr('Fantasy', 'الفانتازي')),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.swap_horiz),
-                    label: Text(s.navTransfers),
+                    icon: const Icon(Icons.bolt_outlined, color: EflColors.gold),
+                    selectedIcon: const Icon(Icons.bolt, color: EflColors.gold),
+                    label: Text(s.tr('Arena', 'الأرينا')),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.leaderboard_outlined),
-                    selectedIcon: const Icon(Icons.leaderboard),
-                    label: Text(s.navLeagues),
+                    icon: const Icon(Icons.sports_soccer_outlined),
+                    selectedIcon: const Icon(Icons.sports_soccer),
+                    label: Text(s.tr('Matches', 'المباريات')),
                   ),
                   NavigationRailDestination(
                     icon: const Icon(Icons.person_outline),
@@ -98,16 +99,17 @@ class EflShell extends ConsumerWidget {
             BottomNavigationBarItem(
               icon: const Icon(Icons.stadium_outlined),
               activeIcon: const Icon(Icons.stadium),
-              label: s.navMyTeam,
+              label: s.tr('Fantasy', 'الفانتازي'),
             ),
             BottomNavigationBarItem(
-              icon: const Icon(Icons.swap_horiz),
-              label: s.navTransfers,
+              icon: const Icon(Icons.bolt, color: EflColors.gold),
+              activeIcon: const Icon(Icons.bolt, color: EflColors.red),
+              label: s.tr('Arena', 'الأرينا'),
             ),
             BottomNavigationBarItem(
-              icon: const Icon(Icons.leaderboard_outlined),
-              activeIcon: const Icon(Icons.leaderboard),
-              label: s.navLeagues,
+              icon: const Icon(Icons.sports_soccer_outlined),
+              activeIcon: const Icon(Icons.sports_soccer),
+              label: s.tr('Matches', 'المباريات'),
             ),
             BottomNavigationBarItem(
               icon: const Icon(Icons.person_outline),

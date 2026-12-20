@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../features/arena/arena_home_screen.dart';
+import '../../features/arena/arena_match_screen.dart';
 import '../../features/auth/welcome_auth_screen.dart';
 import '../../features/gameweek/gameweek_center_screen.dart';
 import '../../features/gameweek/match_details_screen.dart';
@@ -12,6 +14,7 @@ import '../../features/players/player_comparison_screen.dart';
 import '../../features/players/player_profile_screen.dart';
 import '../../features/points/points_center_screen.dart';
 import '../../features/profile/about_efl_screen.dart';
+import '../../features/profile/edit_profile_screen.dart';
 import '../../features/profile/privacy_policy_screen.dart';
 import '../../features/profile/profile_screen.dart';
 import '../../features/profile/rules_screen.dart';
@@ -56,10 +59,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             GoRoute(path: '/my-team', builder: (_, __) => const MyTeamScreen()),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/transfers', builder: (_, __) => const TransfersScreen()),
+            GoRoute(path: '/arena', builder: (_, __) => const ArenaHomeScreen()),
           ]),
           StatefulShellBranch(routes: [
-            GoRoute(path: '/leagues', builder: (_, __) => const LeaguesScreen()),
+            GoRoute(path: '/gameweek', builder: (_, __) => const GameweekCenterScreen()),
           ]),
           StatefulShellBranch(routes: [
             GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
@@ -67,6 +70,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       // Secondary full-screen routes
+      GoRoute(
+        path: '/transfers',
+        builder: (_, __) => const TransfersScreen(),
+      ),
+      GoRoute(
+        path: '/leagues',
+        builder: (_, __) => const LeaguesScreen(),
+      ),
+      GoRoute(
+        path: '/arena/match/:matchId',
+        builder: (_, state) => ArenaMatchScreen(matchId: state.pathParameters['matchId']!),
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        builder: (_, __) => const EditProfileScreen(),
+      ),
       GoRoute(
         path: '/transfers/history',
         builder: (_, __) => const TransferHistoryScreen(),
