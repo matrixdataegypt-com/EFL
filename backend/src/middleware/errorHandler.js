@@ -59,6 +59,33 @@ function errorHandler(err, req, res, next) {
     });
   }
 
+  // Prisma P2021/P2022 mean the deployed database schema is missing a
+  // table or column expected by this version of the API. Keep the response
+  // safe in production while making the deployment issue diagnosable.
+  if (err.code === 'P2021' || err.code === 'P2022') {
+    console.error(`[DB_SCHEMA_NOT_READY] ${req.method} ${req.originalUrl}:`, err);
+    return res.status(503).json({
+      success: false,
+      error: {
+        code: 'DB_SCHEMA_NOT_READY',
+        message: 'The database schema is not up to date. Apply the pending database migration, then retry.',
+      },
+    });
+  }
+
+  // Prisma connectivity and timeout errors should be reported as temporary
+  // service failures rather than an opaque Internal Server Error.
+  if (['P1001', 'P1002', 'P1008'].includes(err.code)) {
+    console.error(`[DATABASE_UNAVAILABLE] ${req.method} ${req.originalUrl}:`, err);
+    return res.status(503).json({
+      success: false,
+      error: {
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'The database is temporarily unavailable. Please retry shortly.',
+      },
+    });
+  }
+
   const statusCode = err.statusCode || 500;
   const code = err.code || 'INTERNAL_ERROR';
   const message =
