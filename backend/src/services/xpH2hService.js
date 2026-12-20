@@ -418,7 +418,7 @@ async function reverseH2hMatch(matchId, adminId, reason) {
         const lifetimeDelta = original.category === 'LIFETIME_ONLY' || original.category === 'LIFETIME_AND_SEASON'
           ? original.amount : 0;
         const seasonDelta = original.category === 'LIFETIME_AND_SEASON' &&
-          original.seasonNumber === season.seasonNumber ? original.amount : 0;
+          original.seasonNumber === profile.seasonNumber ? original.amount : 0;
         const nextLifetime = Math.max(0, profile.lifetimeXp - lifetimeDelta);
         const nextSeason = Math.max(0, profile.seasonXp - seasonDelta);
         const level = calculateLevelProgress(nextLifetime, levels);
