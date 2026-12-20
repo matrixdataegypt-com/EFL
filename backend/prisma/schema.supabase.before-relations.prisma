@@ -1,0 +1,601 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String              @id @default(uuid())
+  email              String              @unique
+  username           String?             @unique
+  phone              String?             @unique
+  passwordHash       String              @map("password_hash")
+  role               String              @default("USER")
+  isVerified         Boolean             @default(false) @map("is_verified")
+  isSuspended        Boolean             @default(false) @map("is_suspended")
+  otpCode            String?             @map("otp_code")
+  otpExpiresAt       DateTime?           @map("otp_expires_at")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  updatedAt          DateTime            @updatedAt @map("updated_at")
+  createdLeagues     FantasyLeague[]     @relation("LeagueAdmin")
+  fantasyTeam        FantasyTeam?
+  leagueMembers      LeagueMember[]
+  notifications      Notification[]
+  regionalMembership RegionalMembership?
+  userChips          UserChip[]
+  profile            UserProfile?
+  userRewards        UserReward[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  id                String   @id @default(uuid())
+  userId            String   @unique @map("user_id")
+  fullName          String   @map("full_name")
+  avatarUrl         String?  @map("avatar_url")
+  favoriteClubId    String?  @map("favorite_club_id")
+  preferredLanguage String   @default("en") @map("preferred_language")
+  darkMode          Boolean  @default(false) @map("dark_mode")
+  publicVisibility  Boolean  @default(true) @map("public_visibility")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  favoriteClub      Club?    @relation(fields: [favoriteClubId], references: [id])
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Club {
+  id           String        @id @default(uuid())
+  apiTeamId    Int?          @unique @map("api_team_id")
+  name         String
+  nameAr       String?       @map("name_ar")
+  shortCode    String        @map("short_code")
+  logoUrl      String?       @map("logo_url")
+  primaryColor String        @default("#172B45") @map("primary_color")
+  venue        String?
+  founded      Int?
+  season       Int           @default(2026)
+  rank         Int?
+  played       Int           @default(0)
+  won          Int           @default(0)
+  drawn        Int           @default(0)
+  lost         Int           @default(0)
+  goalsFor     Int           @default(0) @map("goals_for")
+  goalsAgainst Int           @default(0) @map("goals_against")
+  points       Int           @default(0)
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  awayFixtures Fixture[]     @relation("AwayClub")
+  homeFixtures Fixture[]     @relation("HomeClub")
+  players      Player[]
+  fans         UserProfile[]
+
+  @@index([season])
+  @@map("clubs")
+}
+
+model Player {
+  id              String                 @id @default(uuid())
+  apiPlayerId     Int?                   @unique @map("api_player_id")
+  clubId          String                 @map("club_id")
+  name            String
+  displayName     String                 @map("display_name")
+  nameAr          String?                @map("name_ar")
+  position        PlayerPosition
+  shirtNumber     Int?                   @map("shirt_number")
+  photoUrl        String?                @map("photo_url")
+  nationality     String?
+  age             Int?
+  rating          Int                    @default(70)
+  price           Float                  @default(5.0)
+  startPrice      Float                  @default(5.0) @map("start_price")
+  status          PlayerStatus           @default(FIT)
+  chanceOfPlaying Int                    @default(100) @map("chance_of_playing")
+  news            String?
+  totalPoints     Int                    @default(0) @map("total_points")
+  form            Float                  @default(0.0)
+  ownershipPct    Float                  @default(0.0) @map("ownership_pct")
+  netTransfersGw  Int                    @default(0) @map("net_transfers_gw")
+  isActive        Boolean                @default(true) @map("is_active")
+  createdAt       DateTime               @default(now()) @map("created_at")
+  updatedAt       DateTime               @updatedAt @map("updated_at")
+  teamSlots       FantasyTeamPlayer[]
+  captainFor      FantasyTeam[]          @relation("TeamCaptain")
+  viceCapFor      FantasyTeam[]          @relation("TeamViceCaptain")
+  gwPoints        GameweekPlayerPoints[]
+  statistics      PlayerStatistics?
+  club            Club                   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  transfersIn     Transfer[]             @relation("TransferIn")
+  transfersOut    Transfer[]             @relation("TransferOut")
+
+  @@index([clubId])
+  @@index([position])
+  @@index([totalPoints(sort: Desc)])
+  @@index([price])
+  @@map("players")
+}
+
+model PlayerStatistics {
+  id              String   @id @default(uuid())
+  playerId        String   @unique @map("player_id")
+  season          Int      @default(2026)
+  appearances     Int      @default(0)
+  minutes         Int      @default(0)
+  goals           Int      @default(0)
+  assists         Int      @default(0)
+  cleanSheets     Int      @default(0) @map("clean_sheets")
+  goalsConceded   Int      @default(0) @map("goals_conceded")
+  saves           Int      @default(0)
+  penaltiesSaved  Int      @default(0) @map("penalties_saved")
+  penaltiesMissed Int      @default(0) @map("penalties_missed")
+  yellowCards     Int      @default(0) @map("yellow_cards")
+  redCards        Int      @default(0) @map("red_cards")
+  ownGoals        Int      @default(0) @map("own_goals")
+  bonusPoints     Int      @default(0) @map("bonus_points")
+  expectedGoals   Float?   @map("expected_goals")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  player          Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@map("player_statistics")
+}
+
+model Gameweek {
+  id            String                     @id @default(uuid())
+  number        Int                        @unique
+  name          String
+  season        Int                        @default(2026)
+  deadline      DateTime
+  status        GameweekStatus             @default(UPCOMING)
+  isCurrent     Boolean                    @default(false) @map("is_current")
+  averageScore  Float                      @default(0) @map("average_score")
+  highestScore  Int                        @default(0) @map("highest_score")
+  createdAt     DateTime                   @default(now()) @map("created_at")
+  updatedAt     DateTime                   @updatedAt @map("updated_at")
+  teamSnapshots FantasyTeamGameweekScore[]
+  fixtures      Fixture[]
+  playerPoints  GameweekPlayerPoints[]
+  transfers     Transfer[]
+  activeChips   UserChip[]
+
+  @@index([season, number])
+  @@map("gameweeks")
+}
+
+model Fixture {
+  id           String                 @id @default(uuid())
+  apiFixtureId Int                    @unique @map("api_fixture_id")
+  gameweekId   String                 @map("gameweek_id")
+  homeClubId   String                 @map("home_club_id")
+  awayClubId   String                 @map("away_club_id")
+  kickoff      DateTime
+  venue        String?
+  status       FixtureStatus          @default(NS)
+  minute       Int?
+  homeScore    Int?                   @map("home_score")
+  awayScore    Int?                   @map("away_score")
+  homeHtScore  Int?                   @map("home_ht_score")
+  awayHtScore  Int?                   @map("away_ht_score")
+  homeFdr      Int                    @default(3) @map("home_fdr")
+  awayFdr      Int                    @default(3) @map("away_fdr")
+  eventsJson   Json?                  @map("events_json")
+  statsJson    Json?                  @map("stats_json")
+  lineupsJson  Json?                  @map("lineups_json")
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+  awayClub     Club                   @relation("AwayClub", fields: [awayClubId], references: [id])
+  gameweek     Gameweek               @relation(fields: [gameweekId], references: [id], onDelete: Cascade)
+  homeClub     Club                   @relation("HomeClub", fields: [homeClubId], references: [id])
+  playerPoints GameweekPlayerPoints[]
+
+  @@index([gameweekId])
+  @@index([status])
+  @@index([kickoff])
+  @@map("fixtures")
+}
+
+model FantasyTeam {
+  id             String                     @id @default(uuid())
+  userId         String                     @unique @map("user_id")
+  name           String
+  formation      String                     @default("3-4-3")
+  bank           Float                      @default(120.0)
+  squadValue     Float                      @default(0.0) @map("squad_value")
+  totalPoints    Int                        @default(0) @map("total_points")
+  overallRank    Int?                       @map("overall_rank")
+  freeTransfers  Int                        @default(1) @map("free_transfers")
+  transfersMade  Int                        @default(0) @map("transfers_made")
+  totalHits      Int                        @default(0) @map("total_hits")
+  captainId      String?                    @map("captain_id")
+  viceCaptainId  String?                    @map("vice_captain_id")
+  isConfirmed    Boolean                    @default(false) @map("is_confirmed")
+  createdAt      DateTime                   @default(now()) @map("created_at")
+  updatedAt      DateTime                   @updatedAt @map("updated_at")
+  gameweekScores FantasyTeamGameweekScore[]
+  players        FantasyTeamPlayer[]
+  captain        Player?                    @relation("TeamCaptain", fields: [captainId], references: [id])
+  user           User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  viceCaptain    Player?                    @relation("TeamViceCaptain", fields: [viceCaptainId], references: [id])
+  transfers      Transfer[]
+
+  @@index([totalPoints(sort: Desc)])
+  @@map("fantasy_teams")
+}
+
+model FantasyTeamPlayer {
+  id            String      @id @default(uuid())
+  fantasyTeamId String      @map("fantasy_team_id")
+  playerId      String      @map("player_id")
+  isStarting    Boolean     @default(true) @map("is_starting")
+  benchOrder    Int?        @map("bench_order")
+  purchasePrice Float       @map("purchase_price")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  fantasyTeam   FantasyTeam @relation(fields: [fantasyTeamId], references: [id], onDelete: Cascade)
+  player        Player      @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([fantasyTeamId, playerId])
+  @@index([fantasyTeamId])
+  @@map("fantasy_team_players")
+}
+
+model GameweekPlayerPoints {
+  id              String   @id @default(uuid())
+  gameweekId      String   @map("gameweek_id")
+  playerId        String   @map("player_id")
+  fixtureId       String?  @map("fixture_id")
+  minutes         Int      @default(0)
+  goals           Int      @default(0)
+  assists         Int      @default(0)
+  cleanSheet      Boolean  @default(false) @map("clean_sheet")
+  goalsConceded   Int      @default(0) @map("goals_conceded")
+  saves           Int      @default(0)
+  penaltiesSaved  Int      @default(0) @map("penalties_saved")
+  penaltiesMissed Int      @default(0) @map("penalties_missed")
+  yellowCards     Int      @default(0) @map("yellow_cards")
+  redCards        Int      @default(0) @map("red_cards")
+  ownGoals        Int      @default(0) @map("own_goals")
+  bonusPoints     Int      @default(0) @map("bonus_points")
+  totalPoints     Int      @default(0) @map("total_points")
+  isProvisional   Boolean  @default(true) @map("is_provisional")
+  breakdownJson   Json?    @map("breakdown_json")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  fixture         Fixture? @relation(fields: [fixtureId], references: [id])
+  gameweek        Gameweek @relation(fields: [gameweekId], references: [id], onDelete: Cascade)
+  player          Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([gameweekId, playerId])
+  @@index([gameweekId])
+  @@index([playerId])
+  @@map("gameweek_player_points")
+}
+
+model FantasyTeamGameweekScore {
+  id            String      @id @default(uuid())
+  fantasyTeamId String      @map("fantasy_team_id")
+  gameweekId    String      @map("gameweek_id")
+  rawPoints     Int         @default(0) @map("raw_points")
+  benchPoints   Int         @default(0) @map("bench_points")
+  transferHits  Int         @default(0) @map("transfer_hits")
+  netPoints     Int         @default(0) @map("net_points")
+  rank          Int?
+  chipUsed      ChipCode?   @map("chip_used")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  fantasyTeam   FantasyTeam @relation(fields: [fantasyTeamId], references: [id], onDelete: Cascade)
+  gameweek      Gameweek    @relation(fields: [gameweekId], references: [id], onDelete: Cascade)
+
+  @@unique([fantasyTeamId, gameweekId])
+  @@map("fantasy_team_gameweek_scores")
+}
+
+model Transfer {
+  id            String      @id @default(uuid())
+  fantasyTeamId String      @map("fantasy_team_id")
+  gameweekId    String      @map("gameweek_id")
+  playerOutId   String      @map("player_out_id")
+  playerInId    String      @map("player_in_id")
+  priceOut      Float       @map("price_out")
+  priceIn       Float       @map("price_in")
+  pointCost     Int         @default(0) @map("point_cost")
+  isWildcard    Boolean     @default(false) @map("is_wildcard")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  fantasyTeam   FantasyTeam @relation(fields: [fantasyTeamId], references: [id], onDelete: Cascade)
+  gameweek      Gameweek    @relation(fields: [gameweekId], references: [id], onDelete: Cascade)
+  playerIn      Player      @relation("TransferIn", fields: [playerInId], references: [id])
+  playerOut     Player      @relation("TransferOut", fields: [playerOutId], references: [id])
+
+  @@index([fantasyTeamId])
+  @@index([gameweekId])
+  @@map("transfers")
+}
+
+model FantasyLeague {
+  id          String         @id @default(uuid())
+  name        String
+  code        String         @unique
+  type        LeagueType     @default(PRIVATE)
+  adminId     String?        @map("admin_id")
+  description String?
+  isOfficial  Boolean        @default(false) @map("is_official")
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+  admin       User?          @relation("LeagueAdmin", fields: [adminId], references: [id])
+  members     LeagueMember[]
+
+  @@index([type])
+  @@map("fantasy_leagues")
+}
+
+model LeagueMember {
+  id       String        @id @default(uuid())
+  leagueId String        @map("league_id")
+  userId   String        @map("user_id")
+  rank     Int?
+  lastRank Int?          @map("last_rank")
+  joinedAt DateTime      @default(now()) @map("joined_at")
+  league   FantasyLeague @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueId, userId])
+  @@index([leagueId])
+  @@map("league_members")
+}
+
+model Chip {
+  id          String     @id @default(uuid())
+  code        ChipCode   @unique
+  name        String
+  nameAr      String     @map("name_ar")
+  description String
+  descAr      String     @map("desc_ar")
+  maxUses     Int        @default(1) @map("max_uses")
+  isActive    Boolean    @default(true) @map("is_active")
+  rulesJson   Json?      @map("rules_json")
+  userChips   UserChip[]
+
+  @@map("chips")
+}
+
+model UserChip {
+  id           String    @id @default(uuid())
+  userId       String    @map("user_id")
+  chipId       String    @map("chip_id")
+  gameweekId   String?   @map("gameweek_id")
+  usedAt       DateTime? @map("used_at")
+  pointsGained Int?      @map("points_gained")
+  isUsed       Boolean   @default(false) @map("is_used")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  chip         Chip      @relation(fields: [chipId], references: [id], onDelete: Cascade)
+  gameweek     Gameweek? @relation(fields: [gameweekId], references: [id])
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, chipId])
+  @@map("user_chips")
+}
+
+model Reward {
+  id             String       @id @default(uuid())
+  title          String
+  titleAr        String?      @map("title_ar")
+  sponsor        String
+  sponsorLogoUrl String?      @map("sponsor_logo_url")
+  bannerUrl      String?      @map("banner_url")
+  websiteUrl     String?      @map("website_url")
+  tier           String       @default("GOLD")
+  description    String
+  gwRange        String       @map("gw_range")
+  deadline       DateTime
+  status         RewardStatus @default(ACTIVE)
+  prizesJson     Json         @map("prizes_json")
+  eligibility    String       @default("Verified Egyptian Resident (18+) · Free Entry")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  userRewards    UserReward[]
+
+  @@map("rewards")
+}
+
+model UserReward {
+  id          String    @id @default(uuid())
+  userId      String    @map("user_id")
+  rewardId    String    @map("reward_id")
+  isEnrolled  Boolean   @default(true) @map("is_enrolled")
+  isClaimed   Boolean   @default(false) @map("is_claimed")
+  claimCode   String?   @map("claim_code")
+  currentRank Int?      @map("current_rank")
+  claimedAt   DateTime? @map("claimed_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  reward      Reward    @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, rewardId])
+  @@map("user_rewards")
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String           @map("user_id")
+  type      NotificationType @default(SYSTEM)
+  title     String
+  titleAr   String?          @map("title_ar")
+  body      String
+  bodyAr    String?          @map("body_ar")
+  isRead    Boolean          @default(false) @map("is_read")
+  actionUrl String?          @map("action_url")
+  createdAt DateTime         @default(now()) @map("created_at")
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model ScoringConfig {
+  id          String   @id @default("default")
+  rulesJson   Json     @map("rules_json")
+  description String   @default("Official EFL 2026/27 Scoring Rules")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("scoring_config")
+}
+
+model ApiCache {
+  key       String   @id
+  payload   Json
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([expiresAt])
+  @@map("api_cache")
+}
+
+model Country {
+  id           String               @id @default(uuid())
+  code         String               @unique
+  name         String
+  nameAr       String               @map("name_ar")
+  flagEmoji    String               @default("🏳️") @map("flag_emoji")
+  isActive     Boolean              @default(true) @map("is_active")
+  createdAt    DateTime             @default(now()) @map("created_at")
+  governorates Governorate[]
+  memberships  RegionalMembership[]
+
+  @@map("countries")
+}
+
+model Governorate {
+  id          String               @id @default(uuid())
+  countryId   String               @map("country_id")
+  code        String
+  name        String
+  nameAr      String               @map("name_ar")
+  isActive    Boolean              @default(true) @map("is_active")
+  createdAt   DateTime             @default(now()) @map("created_at")
+  areas       Area[]
+  country     Country              @relation(fields: [countryId], references: [id], onDelete: Cascade)
+  memberships RegionalMembership[]
+
+  @@unique([countryId, code])
+  @@index([countryId])
+  @@map("governorates")
+}
+
+model Area {
+  id            String               @id @default(uuid())
+  governorateId String               @map("governorate_id")
+  name          String
+  nameAr        String               @map("name_ar")
+  isActive      Boolean              @default(true) @map("is_active")
+  createdAt     DateTime             @default(now()) @map("created_at")
+  governorate   Governorate          @relation(fields: [governorateId], references: [id], onDelete: Cascade)
+  memberships   RegionalMembership[]
+
+  @@unique([governorateId, name])
+  @@index([governorateId])
+  @@map("areas")
+}
+
+model RegionalMembership {
+  id            String      @id @default(uuid())
+  userId        String      @unique @map("user_id")
+  countryId     String      @map("country_id")
+  governorateId String      @map("governorate_id")
+  areaId        String      @map("area_id")
+  changesCount  Int         @default(0) @map("changes_count")
+  lockedUntil   DateTime    @map("locked_until")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+  area          Area        @relation(fields: [areaId], references: [id])
+  country       Country     @relation(fields: [countryId], references: [id])
+  governorate   Governorate @relation(fields: [governorateId], references: [id])
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([countryId])
+  @@index([governorateId])
+  @@index([areaId])
+  @@map("regional_memberships")
+}
+
+model RegionalCompetitionHistory {
+  id             String   @id @default(uuid())
+  level          String
+  periodType     String   @map("period_type")
+  season         Int      @default(2026)
+  gameweekNumber Int?     @map("gameweek_number")
+  monthKey       String?  @map("month_key")
+  entityId       String   @map("entity_id")
+  entityName     String   @map("entity_name")
+  entityNameAr   String?  @map("entity_name_ar")
+  championTitle  String   @map("champion_title")
+  rank           Int
+  totalPoints    Int      @map("total_points")
+  averagePoints  Float    @map("average_points")
+  memberCount    Int      @map("member_count")
+  recordedAt     DateTime @default(now()) @map("recorded_at")
+
+  @@index([level, periodType, season])
+  @@index([gameweekNumber])
+  @@map("regional_competition_history")
+}
+
+enum PlayerPosition {
+  GK
+  DEF
+  MID
+  FWD
+}
+
+enum PlayerStatus {
+  FIT
+  DOUBTFUL
+  INJURED
+  SUSPENDED
+  UNAVAILABLE
+}
+
+enum FixtureStatus {
+  NS
+  LIVE
+  HT
+  FT
+  PST
+  CANC
+  SUSP
+}
+
+enum LeagueType {
+  PRIVATE
+  GLOBAL
+  H2H
+}
+
+enum ChipCode {
+  WILDCARD
+  FREE_HIT
+  TRIPLE_CAPTAIN
+  BENCH_BOOST
+}
+
+enum RewardStatus {
+  ACTIVE
+  UPCOMING
+  COMPLETED
+}
+
+enum NotificationType {
+  DEADLINE
+  MATCH_LIVE
+  PRICE_CHANGE
+  LEAGUE
+  REWARD
+  SYSTEM
+}
+
+enum GameweekStatus {
+  UPCOMING
+  LIVE
+  FINISHED
+}
