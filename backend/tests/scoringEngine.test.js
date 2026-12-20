@@ -191,3 +191,36 @@ test('calculates GK/DEF/FWD goals and penalties/cards accurately', () => {
   const fwdGoal = calculatePlayerPoints('FWD', { minutes: 90, goals: 1, yellowCards: 1, ownGoals: 1 });
   assert.equal(fwdGoal.totalPoints, 3); // 2 + 4 - 1 - 2
 });
+
+
+test('does not award captain multiplier when both captain and vice-captain do not play', () => {
+  const result = calculateTeamGameweekPoints({
+    slots: [
+      { playerId: 'captain', isStarting: true, basePoints: 0, minutes: 0 },
+      { playerId: 'vice', isStarting: true, basePoints: 0, minutes: 0 },
+      { playerId: 'other', isStarting: true, basePoints: 7, minutes: 90 },
+    ],
+    captainId: 'captain',
+    viceCaptainId: 'vice',
+  });
+
+  assert.equal(result.activeCaptainId, null);
+  assert.equal(result.usedViceCaptain, false);
+  assert.equal(result.captainBonus, 0);
+  assert.equal(result.rawPoints, 7);
+});
+
+test('does not award vice-captain fallback when the vice-captain is absent from slots', () => {
+  const result = calculateTeamGameweekPoints({
+    slots: [
+      { playerId: 'captain', isStarting: true, basePoints: 0, minutes: 0 },
+      { playerId: 'other', isStarting: true, basePoints: 8, minutes: 90 },
+    ],
+    captainId: 'captain',
+    viceCaptainId: 'missing-vice',
+  });
+
+  assert.equal(result.activeCaptainId, null);
+  assert.equal(result.usedViceCaptain, false);
+  assert.equal(result.rawPoints, 8);
+});
