@@ -145,63 +145,6 @@ router.get('/home', authenticate, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-async function tryJoinQueue(userId, mode) {
-  const candidates = await prisma.arenaMatch.findMany({
-    where: {
-      mode,
-      status: 'WAITING',
-      hostUserId: { not: userId },
-      expiresAt: { gt: new Date() },
-    },
-    orderBy: { createdAt: 'asc' },
-    take: 10,
-    select: { id: true },
-  });
-
-  for (const candidate of candidates) {
-    try {
-      const joined = await prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT id FROM arena_matches WHERE id = ${candidate.id} FOR UPDATE`;
-        const current = await tx.arenaMatch.findUnique({ where: { id: candidate.id } });
-        if (!current || current.status !== 'WAITING' || (current.expiresAt && current.expiresAt <= new Date())) return null;
-        const existing = await tx.arenaParticipant.findUnique({
-          where: { matchId_userId: { matchId: current.id, userId } },
-        });
-        if (existing) return null;
-        const count = await tx.arenaParticipant.count({
-          where: { matchId: current.id, status: { not: 'LEFT' } },
-        });
-        if (count >= current.maxPlayers) return null;
-
-        await tx.arenaParticipant.create({
-          data: { id: crypto.randomUUID(), matchId: current.id, userId, status: 'JOINED' },
-        });
-        if (count + 1 >= 2) {
-          await tx.arenaMatch.update({
-            where: { id: current.id },
-            data: { status: 'ACTIVE', startedAt: new Date() },
-          });
-        }
-        return tx.arenaMatch.findUnique({
-          where: { id: current.id },
-          include: {
-            questions: { orderBy: { position: 'asc' } },
-            participants: { include: { answers: true } },
-          },
-        });
-      });
-
-      if (joined) {
-        const participant = joined.participants.find((p) => p.userId === userId);
-        return { match: joined, participant };
-      }
-    } catch (err) {
-      if (err.code !== 'P2034' && err.code !== 'P2002') throw err;
-    }
-  }
-  return null;
-}
-
 async function createOrJoinQueuedMatch({ userId, mode, maxPlayers, selected }) {
   return prisma.$transaction(async (tx) => {
     // Serialize queue decisions per mode so simultaneous requests cannot create parallel empty rooms.
