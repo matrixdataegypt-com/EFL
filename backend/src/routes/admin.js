@@ -45,9 +45,25 @@ router.post('/upload', (req, res, next) => {
     if (!ext) {
       throw new AppError(`Unsupported image type: ${mime}. Allowed: PNG, JPG, WEBP, GIF.`, 400, 'UNSUPPORTED_IMAGE_TYPE');
     }
-    const buffer = Buffer.from(match[2], 'base64');
-    if (buffer.length > 5 * 1024 * 1024) {
-      throw new AppError('Image size must not exceed 5MB.', 400, 'IMAGE_TOO_LARGE');
+    const encoded = match[2];
+    if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+      throw new AppError('Image payload is not valid base64.', 400, 'INVALID_IMAGE');
+    }
+    const buffer = Buffer.from(encoded, 'base64');
+    if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
+      throw new AppError('Image size must be between 1 byte and 5MB.', 400, 'IMAGE_TOO_LARGE');
+    }
+
+    // Verify file signatures instead of trusting the client-supplied MIME type.
+    const signatures = {
+      png: buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+      jpg: buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff,
+      gif: buffer.length >= 6 && ['GIF87a', 'GIF89a'].includes(buffer.subarray(0, 6).toString('ascii')),
+      webp: buffer.length >= 12 && buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+        buffer.subarray(8, 12).toString('ascii') === 'WEBP',
+    };
+    if (!signatures[ext]) {
+      throw new AppError('Image content does not match the declared file type.', 400, 'IMAGE_SIGNATURE_MISMATCH');
     }
 
     const fileName = `${crypto.randomUUID()}.${ext}`;
