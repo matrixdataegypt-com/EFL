@@ -82,6 +82,12 @@ export default function Home() {
         <nav className="nav">
           {t.nav.map((item, i) => <a key={item} href={["#about", "#how-to-play", "#features", "#faq"][i]}>{item}</a>)}
         </nav>
+        <details className="mobile-nav">
+          <summary aria-label={rtl ? "فتح القائمة" : "Open navigation"}>☰</summary>
+          <nav aria-label={rtl ? "القائمة الرئيسية" : "Main navigation"}>
+            {t.nav.map((item, i) => <a key={item} href={["#about", "#how-to-play", "#features", "#faq"][i]}>{item}</a>)}
+          </nav>
+        </details>
         <div className="header-actions">
           <button className="language" onClick={() => setLang(rtl ? "en" : "ar")} aria-label="Change language">{rtl ? "EN" : "عربي"}</button>
           <a className="button button-small" href={download} download={apkUrl ? "EFL.apk" : undefined}>{t.download} <Arrow rtl={rtl} /></a>
