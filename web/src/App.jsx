@@ -213,7 +213,7 @@ function Fantasy({ data }) {
 }
 
 async function getRegionalJson(path, signal) {
-  const response = await fetch( ${API_BASE}/api/v1/regional/${path} , { signal, headers: { Accept: "application/json" } });
+  const response = await fetch(`${API_BASE}/api/v1/regional/${path}`, { signal, headers: { Accept: "application/json" } });
   const body = await response.json().catch(() => null);
   if (!response.ok || body?.success !== true) throw new Error(body?.error?.message || `Request failed (${response.status})`);
   return body.data;
@@ -297,7 +297,7 @@ function RegionalFantasyRankings() {
     </div>
     <div className="regional-filters">
       <label>Period<select value={period} onChange={(e) => setPeriod(e.target.value)}><option value="SEASON">Season</option><option value="CURRENT_GW">Current Gameweek</option><option value="PREVIOUS_GW">Previous Gameweek</option><option value="MONTHLY">This Month</option></select></label>
-      {(scope === "governorates" || scope === "governorates" || scope === "cities" || scope === "members") && <label>Country<select value={countryId} onChange={(e) => setCountryId(e.target.value)}>{countries.map((c) => <option key={c.id} value={c.id}>{c.flagEmoji} {c.name}</option>)}</select></label>}
+      {(scope === "governorates" || scope === "cities" || scope === "members") && <label>Country<select value={countryId} onChange={(e) => setCountryId(e.target.value)}>{countries.map((c) => <option key={c.id} value={c.id}>{c.flagEmoji} {c.name}</option>)}</select></label>}
       {(scope === "cities" || scope === "members") && <label>Governorate<select value={governorateId} onChange={(e) => setGovernorateId(e.target.value)}>{governorates.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>}
       {scope === "members" && <label>City / Area<select value={areaId} onChange={(e) => setAreaId(e.target.value)}>{areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
     </div>
