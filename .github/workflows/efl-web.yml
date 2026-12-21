@@ -2,7 +2,7 @@ name: EFL Web Production Build
 on:
   push:
     branches: [main, feature/web-rankings-match-center]
-    paths: ["web/**", ".github/workflows/efl-web.yml"]
+    paths: ["web/**", "backend/src/routes/public.js", "backend/src/app.js", ".github/workflows/efl-web.yml"]
   pull_request:
     paths: ["web/**", ".github/workflows/efl-web.yml"]
 jobs:
