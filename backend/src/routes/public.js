@@ -29,25 +29,38 @@ router.get('/fantasy', async (req, res, next) => {
     if (gameweekNumber && !gameweek) {
       return res.status(404).json({ success: false, error: { code: 'GAMEWEEK_NOT_FOUND', message: 'Gameweek not found.' } });
     }
-    const teams = await prisma.fantasyTeam.findMany({
-      where: { isConfirmed: true, user: { isSuspended: false, profile: { is: { publicVisibility: true } } } },
-      select: {
-        id: true, name: true, totalPoints: true, overallRank: true,
-        user: { select: { username: true, profile: { select: { fullName: true, avatarUrl: true, favoriteClub: { select: { name: true, nameAr: true, shortCode: true, logoUrl: true } } } } } },
-        ...(gameweek ? { gameweekScores: { where: { gameweekId: gameweek.id }, select: { netPoints: true, rawPoints: true, rank: true } } } : {}),
-      },
-      orderBy: gameweek ? { gameweekScores: { _count: 'desc' } } : [{ totalPoints: 'desc' }, { id: 'asc' }],
-      take: limitFrom(req.query.limit),
-    });
-    const rows = teams.map((team) => ({
-      teamName: team.name,
-      manager: team.user.profile.fullName || team.user.username || 'EFL Manager',
-      username: team.user.username,
-      avatarUrl: team.user.profile.avatarUrl,
-      favoriteClub: team.user.profile.favoriteClub,
-      points: gameweek ? (team.gameweekScores[0]?.netPoints ?? 0) : team.totalPoints,
-      rawPoints: gameweek ? (team.gameweekScores[0]?.rawPoints ?? 0) : undefined,
-    })).sort((a, b) => b.points - a.points).map((row, index) => ({ rank: index + 1, ...row }));
+    let rows;
+    if (gameweek) {
+      const scores = await prisma.fantasyTeamGameweekScore.findMany({
+        where: { gameweekId: gameweek.id, fantasyTeam: { isConfirmed: true, user: { isSuspended: false, profile: { is: { publicVisibility: true } } } } },
+        orderBy: [{ netPoints: 'desc' }, { id: 'asc' }],
+        take: limitFrom(req.query.limit),
+        select: {
+          netPoints: true, rawPoints: true,
+          fantasyTeam: { select: { name: true, user: { select: { username: true, profile: { select: { fullName: true, avatarUrl: true, favoriteClub: { select: { name: true, nameAr: true, shortCode: true, logoUrl: true } } } } } } },
+        },
+      });
+      rows = scores.map((score, index) => ({
+        rank: index + 1, teamName: score.fantasyTeam.name,
+        manager: score.fantasyTeam.user.profile.fullName || score.fantasyTeam.user.username || 'EFL Manager',
+        username: score.fantasyTeam.user.username, avatarUrl: score.fantasyTeam.user.profile.avatarUrl,
+        favoriteClub: score.fantasyTeam.user.profile.favoriteClub, points: score.netPoints, rawPoints: score.rawPoints,
+      }));
+    } else {
+      const teams = await prisma.fantasyTeam.findMany({
+        where: { isConfirmed: true, user: { isSuspended: false, profile: { is: { publicVisibility: true } } } },
+        select: {
+          name: true, totalPoints: true,
+          user: { select: { username: true, profile: { select: { fullName: true, avatarUrl: true, favoriteClub: { select: { name: true, nameAr: true, shortCode: true, logoUrl: true } } } } } },
+        },
+        orderBy: [{ totalPoints: 'desc' }, { id: 'asc' }],
+        take: limitFrom(req.query.limit),
+      });
+      rows = teams.map((team, index) => ({
+        rank: index + 1, teamName: team.name, manager: team.user.profile.fullName || team.user.username || 'EFL Manager',
+        username: team.user.username, avatarUrl: team.user.profile.avatarUrl, favoriteClub: team.user.profile.favoriteClub, points: team.totalPoints,
+      }));
+    }
     res.json({ success: true, data: { scope: gameweek ? 'GAMEWEEK' : 'OVERALL', gameweek, items: rows } });
   } catch (error) { next(error); }
 });
