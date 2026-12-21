@@ -1,0 +1,20 @@
+name: EFL Web Production Build
+on:
+  push:
+    branches: [main, feature/web-rankings-match-center]
+    paths: ["web/**", "backend/src/routes/public.js", "backend/src/app.js", ".github/workflows/efl-web.yml"]
+  pull_request:
+    paths: ["web/**", ".github/workflows/efl-web.yml"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run build
