@@ -10,24 +10,24 @@ npm install
 npm run dev
 ```
 
-## Production build
+## Checks and production build
 
 ```bash
+npm run lint
 npm run build
 ```
 
-## Android APK download
+## Environment variables
 
-Set `NEXT_PUBLIC_APK_URL` to the public, direct-download URL of the signed Android APK before deployment.
+Copy `.env.example` to `.env.local` and set:
 
-Example:
+- `NEXT_PUBLIC_SITE_URL`: the canonical public website origin, without a trailing slash. This enables the sitemap URL in `robots.txt` and populates `sitemap.xml`.
+- `NEXT_PUBLIC_APK_URL`: a direct, publicly accessible URL to the signed Android APK. Do not use a private storage URL or a temporary sandbox link.
 
-```env
-NEXT_PUBLIC_APK_URL=https://your-domain.com/downloads/efl.apk
-```
+If the APK URL is not set, the website shows that the download link is coming soon rather than presenting a broken download.
 
-If this variable is not set, download calls remain on the download section and the page clearly shows that the APK link is coming soon. Do not publish an unverified or private storage URL.
+## Vercel deployment
 
-## Vercel
+Import the GitHub repository `matrixdataegypt-com/EFL` into Vercel, select the `website-launch` branch, set **Root Directory** to `website`, and use the Next.js framework preset. Add the environment variables above in the Vercel project settings, then deploy.
 
-Create a Vercel project connected to this repository and set **Root Directory** to `website`. Framework preset: Next.js. Add `NEXT_PUBLIC_APK_URL` in Project Environment Variables when the public APK URL is ready.
+The GitHub repository must first be authorized in Vercel through the GitHub integration. The project has not been deployed yet.
