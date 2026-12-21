@@ -120,8 +120,9 @@ router.get('/arena', async (req, res, next) => {
     const items = visibleProfiles.map((profile, index) => {
       const xp = profile[xpField];
       const rank = rankFor(xp);
-      return { rank: index + 1, manager: profile.user.profile.fullName || profile.user.username || 'EFL Player', username: profile.user.username,
-        avatarUrl: profile.user.profile.avatarUrl, xp, lifetimeXp: profile.lifetimeXp, seasonXp: profile.seasonXp,
+      const user = userMap.get(profile.userId);
+      return { rank: index + 1, manager: user.profile.fullName || user.username || 'EFL Player', username: user.username,
+        avatarUrl: user.profile.avatarUrl, xp, lifetimeXp: profile.lifetimeXp, seasonXp: profile.seasonXp,
         currentLevel: profile.currentLevel, rankInfo: rank, currentStreak: profile.currentStreak,
         wins: profile.totalH2hWins, draws: profile.totalH2hDraws, losses: profile.totalH2hLosses };
     });
