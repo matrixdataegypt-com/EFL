@@ -19,6 +19,7 @@ const adminRoutes = require('./routes/admin');
 const regionalRoutes = require('./routes/regional');
 const xpH2hRoutes = require('./routes/xpH2h');
 const arenaRoutes = require('./routes/arena');
+const publicRoutes = require('./routes/public');
 
 const app = express();
 
@@ -109,6 +110,7 @@ app.use('/api/v1/admin', adminRoutes);
 app.use('/api/v1/regional', regionalRoutes);
 app.use('/api/v1/xp-h2h', xpH2hRoutes);
 app.use('/api/v1/arena', arenaRoutes);
+app.use('/api/v1/public', publicRoutes);
 
 // Error Handling
 app.use(notFoundHandler);
