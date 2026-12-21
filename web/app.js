@@ -1,0 +1,5 @@
+const pageNames={overview:"Overview",fantasy:"Fantasy Rankings",matches:"Match Center",arena:"Arena Rankings",ranks:"Ranks & XP"};
+function navigate(view){document.querySelectorAll(".nav-link").forEach(x=>x.classList.toggle("active",x.dataset.view===view));document.getElementById("pageTitle").textContent=pageNames[view]||"Overview";if(view!=="overview"){const note=document.querySelector(".preview-note");note.textContent="● "+pageNames[view].toUpperCase()+" — UI module scaffold. Live API integration is pending.";note.scrollIntoView({behavior:"smooth",block:"nearest"});}else{document.querySelector(".preview-note").textContent="● DESIGN PREVIEW — Connect live EFL API data before public launch.";}}
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view)));
+document.querySelectorAll("[data-jump]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.jump)));
+document.getElementById("menuBtn").addEventListener("click",()=>document.querySelector(".sidebar").classList.toggle("open"));
