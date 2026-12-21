@@ -37,7 +37,30 @@ router.get('/fantasy', async (req, res, next) => {
         take: limitFrom(req.query.limit),
         select: {
           netPoints: true, rawPoints: true,
-          fantasyTeam: { select: { name: true, user: { select: { username: true, profile: { select: { fullName: true, avatarUrl: true, favoriteClub: { select: { name: true, nameAr: true, shortCode: true, logoUrl: true } } } } } } },
+          fantasyTeam: {
+            select: {
+              name: true,
+              user: {
+                select: {
+                  username: true,
+                  profile: {
+                    select: {
+                      fullName: true,
+                      avatarUrl: true,
+                      favoriteClub: {
+                        select: {
+                          name: true,
+                          nameAr: true,
+                          shortCode: true,
+                          logoUrl: true,
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
         },
       });
       rows = scores.map((score, index) => ({
