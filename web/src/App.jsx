@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import "./styles.css";
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const API_BASE = (import.meta.env.VITE_API_URL || "https://efl-production-1a0caa59.up.railway.app").replace(/\/$/, "");
 const NAV = [["overview","▦","Overview"],["fantasy","♛","Fantasy Rankings"],["matches","◷","Match Center"],["arena","⚔","Arena Rankings"],["ranks","✦","Ranks & XP"]];
 const TITLES = Object.fromEntries(NAV.map(([id,,label])=>[id,label]));
 async function getJson(path, signal) {
