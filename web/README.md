@@ -17,7 +17,7 @@ cp .env.example .env
 npm run dev
 ```
 
-3. Set `VITE_API_URL` to the deployed EFL backend origin, without a trailing slash. Leave it empty only when the API is served from the same origin.
+3. `VITE_API_URL` defaults to the current EFL Railway production API origin. Override it for another environment, without a trailing slash or `/api/v1` suffix.
 
 ## Production build
 ```bash
