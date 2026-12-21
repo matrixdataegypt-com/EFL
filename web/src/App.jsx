@@ -39,6 +39,7 @@ async function getJson(path, signal) {
 
 function usePublicData(view) {
   const [state, setState] = useState({ data: null, loading: true, error: "" });
+  const [requestKey, setRequestKey] = useState(0);
   const path = view === "fantasy" ? "fantasy"
     : view === "matches" ? "fixtures?limit=100"
     : view === "arena" ? "arena"
@@ -58,13 +59,9 @@ function usePublicData(view) {
     const controller = new AbortController();
     load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, requestKey]);
 
-  const retry = useCallback(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
+  const retry = useCallback(() => setRequestKey((key) => key + 1), []);
 
   return { ...state, retry };
 }
@@ -185,10 +182,18 @@ function Fantasy({ data }) {
   const [rows, setRows] = useState(asArray(data.items));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const gameweeks = useMemo(() => {
-    const list = asArray(data.gameweeks);
-    return list.map((item) => typeof item === "object" ? item.number : item).filter((n) => Number.isFinite(Number(n))).map(Number);
-  }, [data.gameweeks]);
+  const [availableGameweeks, setAvailableGameweeks] = useState([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    getJson("gameweeks", controller.signal).then((items) => {
+      if (!controller.signal.aborted) {
+        setAvailableGameweeks(asArray(items).map((item) => Number(item.number)).filter((number) => Number.isInteger(number) && number > 0));
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setAvailableGameweeks([]);
+    });
+    return () => controller.abort();
+  }, []);
   useEffect(() => setRows(asArray(data.items)), [data.items]);
 
   async function changeGw(value) {
@@ -200,7 +205,7 @@ function Fantasy({ data }) {
     finally { setBusy(false); }
   }
   return <PageIntro eyebrow="FANTASY LEADERBOARD" title="The managers' table" description="Fantasy standings are ranked by total fantasy points. Select a gameweek to see its separate leaderboard.">
-    <div className="toolbar"><label htmlFor="gwSelect">Leaderboard</label><select id="gwSelect" value={gw} onChange={(e) => changeGw(e.target.value)}><option value="overall">Overall</option>{(gameweeks.length ? gameweeks : Array.from({ length: 50 }, (_, i) => i + 1)).map((n) => <option key={n} value={n}>Gameweek {n}</option>)}</select></div>
+    <div className="toolbar"><label htmlFor="gwSelect">Leaderboard</label><select id="gwSelect" value={gw} onChange={(e) => changeGw(e.target.value)}><option value="overall">Overall</option>{availableGameweeks.map((n) => <option key={n} value={n}>Gameweek {n}</option>)}</select></div>
     {message && <p className="inline-error" role="alert">{message}</p>}
     {busy ? <Loading /> : rows.length ? <FantasyTable rows={rows} /> : <Empty label="No public fantasy teams yet" />}
   </PageIntro>;
