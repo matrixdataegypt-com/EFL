@@ -1,18 +1,27 @@
-# EFL Web — Rankings & Match Center
+# EFL Web — React + Vite
 
-Companion web experience for the EFL mobile app. The mobile app remains the primary product for team management and gameplay.
+Responsive companion website for EFL. The Flutter mobile app remains the primary product for team management and gameplay.
 
-## Scope
-- Fantasy rankings
-- Egyptian Premier League match center
-- Arena rankings and XP
-- Rank progression
-
-## Current status
-This branch contains the responsive UI foundation. The leaderboard rows are intentionally placeholders, not live user data. No backend endpoints have been changed or assumed.
+## Stack
+- React 19
+- Vite
+- Plain CSS (existing EFL visual system)
 
 ## Run locally
-Open `index.html` in a browser or serve the `web` directory with any static web server.
+```bash
+cd web
+npm install
+npm run dev
+```
 
-## Next integration step
-Connect the existing EFL API endpoints after verifying their response contracts, then replace the placeholder rows with live data. Keep fantasy points, Egyptian league standings, and Arena XP as three separate ranking systems.
+Create a production build:
+```bash
+npm run build
+npm run preview
+```
+
+## Current status
+This branch contains the React/Vite UI foundation for Overview, Fantasy Rankings, Match Center, Arena Rankings, and Ranks & XP. Ranking values are deliberately not fabricated. The API integration is still pending.
+
+## API integration
+Verify existing EFL API response contracts before wiring live data. Keep Fantasy Points, Egyptian league club standings, and Arena XP as separate ranking systems. The mobile app and existing backend remain unchanged.
