@@ -106,13 +106,18 @@ router.get('/arena', async (req, res, next) => {
     const seasonNumber = Number.parseInt(req.query.season, 10) || 2026;
     const xpField = req.query.scope === 'lifetime' ? 'lifetimeXp' : 'seasonXp';
     const profiles = await prisma.userXpProfile.findMany({
-      where: { user: { isSuspended: false, profile: { is: { publicVisibility: true } } }, ...(xpField === 'seasonXp' ? { seasonNumber } : {}) },
+      where: xpField === 'seasonXp' ? { seasonNumber } : {},
       orderBy: [{ [xpField]: 'desc' }, { updatedAt: 'asc' }],
-      take: limitFrom(req.query.limit),
-      select: { userId: true, lifetimeXp: true, seasonXp: true, currentLevel: true, currentStreak: true, totalH2hWins: true, totalH2hDraws: true, totalH2hLosses: true,
-        user: { select: { username: true, profile: { select: { fullName: true, avatarUrl: true } } } } },
+      take: MAX_LIMIT,
+      select: { userId: true, lifetimeXp: true, seasonXp: true, currentLevel: true, currentStreak: true, totalH2hWins: true, totalH2hDraws: true, totalH2hLosses: true },
     });
-    const items = profiles.map((profile, index) => {
+    const users = await prisma.user.findMany({
+      where: { id: { in: profiles.map((profile) => profile.userId) }, isSuspended: false, profile: { is: { publicVisibility: true } } },
+      select: { id: true, username: true, profile: { select: { fullName: true, avatarUrl: true } } },
+    });
+    const userMap = new Map(users.map((user) => [user.id, user]));
+    const visibleProfiles = profiles.filter((profile) => userMap.has(profile.userId)).slice(0, limitFrom(req.query.limit));
+    const items = visibleProfiles.map((profile, index) => {
       const xp = profile[xpField];
       const rank = rankFor(xp);
       return { rank: index + 1, manager: profile.user.profile.fullName || profile.user.username || 'EFL Player', username: profile.user.username,
